@@ -188,6 +188,23 @@ Useful commands:
 
 See [cli/README.md](../cli/README.md) for the full surface.
 
+### Antigravity CLI note
+
+Do **not** run `agy plugin install` directly on a raw `agent-almanac` checkout: it copies the full repository (`viz/`, `tests/`, `i18n/`, and `_template` scaffolding) into `~/.gemini/config/plugins/` and skips all 76 agents on Claude `model:` tiers (`sonnet`/`opus`).
+
+Use either:
+1. **Selective CLI installs** (skills in `.agents/skills/` or `~/.gemini/config/skills/`, generated agents in `~/.gemini/config/agents/`):
+   ```bash
+   agent-almanac install commit-changes -f antigravity
+   agent-almanac install --agent code-reviewer -f antigravity
+   ```
+2. **Clean Antigravity plugin bundle** (default `--set curated`: 28 curated skills ~4.2K tokens + 76 translated agents ~3.2K tokens; `--set full` for all 375 skills ~55.4K tokens):
+   ```bash
+   npm run build:antigravity-plugin -- --out /tmp/agent-almanac-agy-plugin
+   agy plugin validate /tmp/agent-almanac-agy-plugin --strict
+   agy plugin install /tmp/agent-almanac-agy-plugin
+   ```
+
 ### Hermes note
 
 The Hermes adapter resolves the Hermes home at runtime (#604):

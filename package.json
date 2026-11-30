@@ -102,6 +102,8 @@
     "check:bare-substitutions": "node scripts/check-bare-substitutions.js",
     "build:hermes-distribution": "node scripts/build-hermes-distribution.js",
     "check:hermes-distribution": "node scripts/build-hermes-distribution.js --check",
+    "build:antigravity-plugin": "node scripts/build-antigravity-plugin.js",
+    "check:antigravity-plugin": "node scripts/build-antigravity-plugin.js --check",
     "normalize:i18n-fences": "node scripts/normalize-i18n-fences.js",
     "backfill:fence-basis": "node scripts/backfill-fence-basis.js",
     "validate:agent-parity": "node scripts/check-agent-registry-parity.js",
