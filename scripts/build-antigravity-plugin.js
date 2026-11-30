@@ -8,7 +8,7 @@
  *   2. Raw `agents/*.md` declare Claude model tiers (`sonnet` / `opus`), which Antigravity rejects and skips
  *      (0/76 agents load); this builder translates agents via `cli/adapters/antigravity.js`.
  *   3. `skills/_template/` and `agents/_template.md` would be ingested as live customizations.
- *   4. Loading all 375 skills injects ~225 KB (~56.3K tokens) of skill metadata; the default `curated` preset
+ *   4. Loading all 375 skills injects ~222 KB (~55.4K tokens) of skill metadata; the default `curated` preset
  *      ships the 28-skill curated set from `package.json`'s `pi.skills` (~4.2K tokens) plus all 76 translated
  *      agents (~3.2K tokens). `--set full` builds all 375 skills for users who want the entire library.
  *
@@ -26,14 +26,14 @@ import {
   readFileSync, writeFileSync, mkdirSync, readdirSync, lstatSync, rmSync, existsSync,
   copyFileSync, cpSync, mkdtempSync, realpathSync,
 } from 'node:fs';
-import { resolve, dirname, join, relative, sep } from 'node:path';
+import { resolve, dirname, join, basename, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import * as yaml from 'js-yaml';
 import { parseArgs, usageExit } from './lib/parse-args.js';
 import { CEILING, countBodyBytes } from './check-skill-byte-ceiling.js';
 import {
-  ANTIGRAVITY_MODELS, mapAgentTools, mapAgentModel, renderAntigravityAgent,
+  ANTIGRAVITY_MODELS, ANTIGRAVITY_TOOL_MAP, mapAgentTools, mapAgentModel, renderAntigravityAgent,
 } from '../cli/adapters/antigravity.js';
 
 export const MANIFEST_FILENAME = 'plugin.json';
@@ -44,6 +44,7 @@ export const SOURCE_REPO = 'https://github.com/pjt222/agent-almanac';
 export const SKILL_SETS = Object.freeze(['curated', 'full']);
 export const SKILL_ID_RE = /^[a-z0-9][a-z0-9-]*$/;
 export const AGENT_ID_RE = /^[a-z0-9][a-z0-9-]*$/;
+export const VALID_AGY_TOOLS = new Set(Object.values(ANTIGRAVITY_TOOL_MAP));
 
 /** Root entries owned by this generator. Anything else at the plugin root is a finding. */
 export const OWNED_ROOT_ENTRIES = Object.freeze([MANIFEST_FILENAME, 'LICENSE', 'README.md', 'assets', 'skills', 'agents']);
@@ -61,6 +62,37 @@ export class BuildError extends Error {}
 
 function within(child, parent) {
   return child === parent || child.startsWith(parent + sep);
+}
+
+/**
+ * Resolve `targetPath` through symlinks, walking up to the nearest existing ancestor
+ * when `targetPath` does not exist yet. Prevents symlinked-parent containment bypasses.
+ */
+function resolveRealOrAncestor(targetPath) {
+  const abs = resolve(targetPath);
+  const tail = [];
+  let cur = abs;
+  while (true) {
+    try {
+      const realBase = realpathSync(cur);
+      return tail.length > 0 ? join(realBase, ...tail.reverse()) : realBase;
+    } catch (err) {
+      if (err.code !== 'ENOENT') throw new BuildError(`cannot resolve ${targetPath}: ${err.message}`);
+      const parent = dirname(cur);
+      if (parent === cur) return abs;
+      tail.push(basename(cur));
+      cur = parent;
+    }
+  }
+}
+
+function lstatOrNull(filePath) {
+  try {
+    return lstatSync(filePath);
+  } catch (err) {
+    if (err.code === 'ENOENT') return null;
+    throw new BuildError(`cannot stat ${filePath}: ${err.message}`);
+  }
 }
 
 function readYaml(filePath) {
@@ -143,12 +175,12 @@ export function loadInputs(root, { set = 'curated', skills = null, agents = 'all
   const agentRegPath = join(root, 'agents', '_registry.yml');
 
   if (!existsSync(pkgPath)) throw new BuildError(`missing ${pkgPath}`);
-  if (!existsSync(licensePath)) throw new BuildError(`missing ${licensePath}`);
+  if (!lstatOrNull(licensePath)) throw new BuildError(`missing ${licensePath}`);
   if (!existsSync(skillRegPath)) throw new BuildError(`missing ${skillRegPath}`);
   if (!existsSync(agentRegPath)) throw new BuildError(`missing ${agentRegPath}`);
 
   const pkg = readJson(pkgPath);
-  if (typeof pkg.version !== 'string' || !pkg.version.trim()) {
+  if (typeof pkg?.version !== 'string' || !pkg.version.trim()) {
     throw new BuildError('package.json has no version');
   }
 
@@ -168,8 +200,8 @@ export function loadInputs(root, { set = 'curated', skills = null, agents = 'all
     }
   }
   if (allSkillIds.length === 0) throw new BuildError('skills/_registry.yml lists 0 skills');
-  if (skillReg.total_skills !== allSkillIds.length) {
-    throw new BuildError(`skills/_registry.yml total_skills (${skillReg.total_skills}) !== listed entries (${allSkillIds.length})`);
+  if (skillReg?.total_skills !== allSkillIds.length) {
+    throw new BuildError(`skills/_registry.yml total_skills (${skillReg?.total_skills}) !== listed entries (${allSkillIds.length})`);
   }
   allSkillIds.sort();
 
@@ -186,8 +218,8 @@ export function loadInputs(root, { set = 'curated', skills = null, agents = 'all
     seenAgents.add(id);
     allAgentIds.push(id);
   }
-  if (agentReg.total_agents !== allAgentIds.length) {
-    throw new BuildError(`agents/_registry.yml total_agents (${agentReg.total_agents}) !== listed entries (${allAgentIds.length})`);
+  if (agentReg?.total_agents !== allAgentIds.length) {
+    throw new BuildError(`agents/_registry.yml total_agents (${agentReg?.total_agents}) !== listed entries (${allAgentIds.length})`);
   }
   allAgentIds.sort();
 
@@ -220,7 +252,7 @@ export function loadInputs(root, { set = 'curated', skills = null, agents = 'all
 
   for (const id of skillIds) {
     const skillMd = join(root, 'skills', id, 'SKILL.md');
-    if (!existsSync(skillMd)) throw new BuildError(`missing skill file: ${skillMd}`);
+    if (!lstatOrNull(skillMd)) throw new BuildError(`missing skill file: ${skillMd}`);
   }
 
   // Resolve requested agents
@@ -238,10 +270,12 @@ export function loadInputs(root, { set = 'curated', skills = null, agents = 'all
 
   for (const id of agentIds) {
     const agentMd = join(root, 'agents', `${id}.md`);
-    if (!existsSync(agentMd)) throw new BuildError(`missing agent file: ${agentMd}`);
+    if (!lstatOrNull(agentMd)) throw new BuildError(`missing agent file: ${agentMd}`);
   }
 
+  // Probe with lstat (not existsSync) so a dangling symlink at viz/public/logo.svg is caught by the symlink gate.
   const logoPath = join(root, LOGO_SOURCE);
+  const logoPresent = lstatOrNull(logoPath) !== null;
   return {
     root,
     preset,
@@ -251,7 +285,7 @@ export function loadInputs(root, { set = 'curated', skills = null, agents = 'all
     repository: normalizeRepository(pkg.repository),
     homepage: typeof pkg.homepage === 'string' && pkg.homepage.startsWith('https://') ? pkg.homepage : 'https://agentskills.io',
     licensePath,
-    logoPath: existsSync(logoPath) ? logoPath : null,
+    logoPath: logoPresent ? logoPath : null,
     skillIds,
     agentIds,
     totalRegistrySkills: allSkillIds.length,
@@ -262,17 +296,26 @@ export function loadInputs(root, { set = 'curated', skills = null, agents = 'all
 /** Refuse unsafe `--out` targets so a build can never overwrite repository sources or a foreign folder. */
 export function assertOutDirSafe(outDir, root) {
   const absOut = resolve(outDir);
-  const absRoot = resolve(root);
-  if (absOut === absRoot) throw new BuildError(`refusing --out equal to repository root (${absRoot})`);
-  for (const guard of ['skills', 'agents', 'cli', 'scripts', '.git']) {
-    const guarded = join(absRoot, guard);
-    if (within(absOut, guarded)) {
+  const stat = lstatOrNull(absOut);
+  if (stat) {
+    if (stat.isSymbolicLink()) throw new BuildError(`--out exists and is a symlink: ${absOut}`);
+    if (!stat.isDirectory()) throw new BuildError(`--out exists and is not a directory: ${absOut}`);
+  }
+
+  const realRoot = realpathSync(resolve(root));
+  const realOut = resolveRealOrAncestor(absOut);
+
+  if (within(realRoot, realOut)) {
+    throw new BuildError(`refusing --out equal to or ancestor of repository root (${realRoot})`);
+  }
+  for (const guard of ['skills', 'agents', 'cli', 'scripts', 'viz', '.git']) {
+    const guarded = join(realRoot, guard);
+    if (within(realOut, guarded)) {
       throw new BuildError(`refusing --out inside repository ${guard}/ (${absOut})`);
     }
   }
-  if (existsSync(absOut)) {
-    const stat = lstatSync(absOut);
-    if (!stat.isDirectory()) throw new BuildError(`--out exists and is not a directory: ${absOut}`);
+
+  if (stat) {
     const allowed = new Set([...OWNED_ROOT_ENTRIES, '.git']);
     const foreign = readdirSync(absOut).filter((name) => !allowed.has(name));
     if (foreign.length > 0) {
@@ -311,6 +354,10 @@ function copyTreeNoSymlinks(srcDir, dstDir, relBase, findings) {
       }
       copyTreeNoSymlinks(src, dst, rel, findings);
     } else if (st.isFile()) {
+      if (name.startsWith('.')) {
+        findings.push({ gate: 'no-templates', path: rel, detail: 'hidden dot-file inside skill tree' });
+        continue;
+      }
       copyFileSync(src, dst);
     } else {
       findings.push({ gate: 'skill-shape', path: rel, detail: 'non-regular file inside skill tree' });
@@ -375,16 +422,22 @@ export function emit(inputs, destDir) {
   mkdirSync(destDir, { recursive: true });
 
   // LICENSE
-  if (lstatSync(inputs.licensePath).isSymbolicLink()) {
+  const licStat = lstatSync(inputs.licensePath);
+  if (licStat.isSymbolicLink()) {
     findings.push({ gate: 'symlink', path: 'LICENSE', detail: 'LICENSE is a symlink' });
+  } else if (!licStat.isFile()) {
+    findings.push({ gate: 'root-set', path: 'LICENSE', detail: 'LICENSE is not a regular file' });
   } else {
     copyFileSync(inputs.licensePath, join(destDir, 'LICENSE'));
   }
 
   // Optional logo
   if (inputs.logoPath) {
-    if (lstatSync(inputs.logoPath).isSymbolicLink()) {
+    const logoStat = lstatSync(inputs.logoPath);
+    if (logoStat.isSymbolicLink()) {
       findings.push({ gate: 'symlink', path: LOGO_REL, detail: 'logo source is a symlink' });
+    } else if (!logoStat.isFile()) {
+      findings.push({ gate: 'manifest', path: LOGO_REL, detail: 'logo source is not a regular file' });
     } else {
       mkdirSync(join(destDir, 'assets'), { recursive: true });
       copyFileSync(inputs.logoPath, join(destDir, LOGO_REL));
@@ -436,7 +489,8 @@ export function emit(inputs, destDir) {
 /**
  * Re-read and gate every file emitted in `dir`.
  * Checks root-set, symlinks, templates/hidden entries, skill shape & 24 KB byte cap,
- * agent schema (YAML array tools + valid/omitted model), manifest fields, and counts.
+ * agent schema (YAML array of Antigravity built-in tools + valid/omitted model),
+ * manifest fields, and exact skill/agent ID set counts.
  */
 export function checkOutput(dir, inputs) {
   const findings = [];
@@ -465,7 +519,7 @@ export function checkOutput(dir, inputs) {
     }
   }
 
-  // 2. Recursive walk: symlinks & total files
+  // 2. Recursive walk: symlinks, hidden/template entries, and total files (single authoritative pass for no-templates)
   function walk(curr, relPrefix) {
     for (const name of readdirSync(curr).sort()) {
       const full = join(curr, name);
@@ -476,15 +530,19 @@ export function checkOutput(dir, inputs) {
         findings.push({ gate: 'symlink', path: rel, detail: 'emitted tree must not contain symlinks' });
         continue;
       }
+      const inSkills = relPrefix === 'skills' || relPrefix.startsWith('skills/');
+      const inAgents = relPrefix === 'agents' || relPrefix.startsWith('agents/');
       if (st.isDirectory()) {
-        if ((relPrefix === 'skills' || relPrefix.startsWith('skills/') || relPrefix === 'agents') && (name.startsWith('_') || name.startsWith('.'))) {
+        if ((inSkills || inAgents) && (name.startsWith('_') || name.startsWith('.'))) {
           findings.push({ gate: 'no-templates', path: rel, detail: 'template or hidden directory must not appear in plugin' });
         }
         walk(full, rel);
       } else if (st.isFile()) {
         filesScanned++;
-        if (relPrefix === 'agents' && (name.startsWith('_') || name.startsWith('.'))) {
+        if (inAgents && (name.startsWith('_') || name.startsWith('.'))) {
           findings.push({ gate: 'no-templates', path: rel, detail: 'template or hidden file must not appear in agents/' });
+        } else if (inSkills && name.startsWith('.')) {
+          findings.push({ gate: 'no-templates', path: rel, detail: 'hidden dot-file must not appear in skills/' });
         }
       }
     }
@@ -495,13 +553,10 @@ export function checkOutput(dir, inputs) {
   const skillsDir = join(dir, 'skills');
   const emittedSkills = existsSync(skillsDir) ? readdirSync(skillsDir).sort() : [];
   for (const id of emittedSkills) {
+    if (id.startsWith('_') || id.startsWith('.')) continue; // already reported by walk()
     const skillDir = join(skillsDir, id);
     if (!lstatSync(skillDir).isDirectory()) {
       findings.push({ gate: 'skill-shape', path: `skills/${id}`, detail: 'entry under skills/ must be a directory' });
-      continue;
-    }
-    if (id.startsWith('_') || id.startsWith('.')) {
-      findings.push({ gate: 'no-templates', path: `skills/${id}`, detail: 'template or dot-prefixed skill directory' });
       continue;
     }
     const skillMd = join(skillDir, 'SKILL.md');
@@ -528,7 +583,6 @@ export function checkOutput(dir, inputs) {
     if (bodyBytes > CEILING) {
       findings.push({ gate: 'byte-ceiling', path: `skills/${id}/SKILL.md`, detail: `body is ${bodyBytes} UTF-8 bytes (ceiling ${CEILING})` });
     }
-    // No nested SKILL.md below the skill root
     function checkNestedSkillMd(sub, relSub) {
       for (const entry of readdirSync(sub).sort()) {
         const full = join(sub, entry);
@@ -546,17 +600,18 @@ export function checkOutput(dir, inputs) {
     }
   }
 
-  // 4. Agents: YAML sequence tools, valid/omitted model, name & description
+  // 4. Agents: regular file, YAML sequence of valid Antigravity tools, valid/omitted model, name & description
   const agentsDir = join(dir, 'agents');
   const emittedAgents = existsSync(agentsDir) ? readdirSync(agentsDir).sort() : [];
   for (const file of emittedAgents) {
+    if (file.startsWith('_') || file.startsWith('.')) continue; // already reported by walk()
     const full = join(agentsDir, file);
-    if (!file.endsWith('.md')) {
-      findings.push({ gate: 'agent-schema', path: `agents/${file}`, detail: 'non-markdown entry in agents/' });
+    if (!lstatSync(full).isFile()) {
+      findings.push({ gate: 'agent-schema', path: `agents/${file}`, detail: 'entry in agents/ must be a regular file' });
       continue;
     }
-    if (file.startsWith('_') || file.startsWith('.')) {
-      findings.push({ gate: 'no-templates', path: `agents/${file}`, detail: 'template or hidden agent file' });
+    if (!file.endsWith('.md')) {
+      findings.push({ gate: 'agent-schema', path: `agents/${file}`, detail: 'non-markdown entry in agents/' });
       continue;
     }
     const id = file.slice(0, -3);
@@ -574,8 +629,13 @@ export function checkOutput(dir, inputs) {
     } else {
       agentMetadataChars += `${fields.name}: ${fields.description.trim()}\n`.length;
     }
-    if (!Array.isArray(fields.tools) || fields.tools.length === 0 || !fields.tools.every((t) => typeof t === 'string' && t.trim())) {
+    if (!Array.isArray(fields.tools) || fields.tools.length === 0) {
       findings.push({ gate: 'agent-schema', path: `agents/${file}`, detail: 'tools must be a non-empty YAML string array' });
+    } else {
+      const badTools = fields.tools.filter((t) => typeof t !== 'string' || !VALID_AGY_TOOLS.has(t));
+      if (badTools.length > 0) {
+        findings.push({ gate: 'agent-schema', path: `agents/${file}`, detail: `unrecognized Antigravity tool(s): ${badTools.join(', ')}` });
+      }
     }
     if (fields.model !== undefined && !ANTIGRAVITY_MODELS.includes(fields.model)) {
       findings.push({ gate: 'agent-schema', path: `agents/${file}`, detail: `invalid Antigravity model tier "${fields.model}"` });
@@ -604,6 +664,9 @@ export function checkOutput(dir, inputs) {
       if (manifest.license !== inputs.license) {
         findings.push({ gate: 'manifest', path: MANIFEST_FILENAME, detail: `license "${manifest.license}" !== "${inputs.license}"` });
       }
+      if (inputs.logoPath && manifest.logo !== LOGO_REL) {
+        findings.push({ gate: 'manifest', path: MANIFEST_FILENAME, detail: `expected logo "${LOGO_REL}", got ${JSON.stringify(manifest.logo)}` });
+      }
       if (manifest.logo) {
         const logoFile = resolve(dir, manifest.logo);
         if (!within(logoFile, resolve(dir)) || !existsSync(logoFile) || !lstatSync(logoFile).isFile()) {
@@ -615,12 +678,30 @@ export function checkOutput(dir, inputs) {
     }
   }
 
-  // 6. Counts & anti-vacuity
-  if (emittedSkills.length !== inputs.skillIds.length || emittedSkills.length === 0) {
-    findings.push({ gate: 'counts', path: 'skills', detail: `expected ${inputs.skillIds.length} skills, emitted ${emittedSkills.length}` });
+  // 6. Exact ID set equality (both directions) & anti-vacuity
+  const expectedSkillSet = new Set(inputs.skillIds);
+  const emittedSkillSet = new Set(emittedSkills);
+  const missingSkills = inputs.skillIds.filter((id) => !emittedSkillSet.has(id));
+  const extraSkills = emittedSkills.filter((id) => !expectedSkillSet.has(id));
+  if (inputs.skillIds.length === 0 || missingSkills.length > 0 || extraSkills.length > 0) {
+    findings.push({
+      gate: 'counts',
+      path: 'skills',
+      detail: `skill set mismatch (expected ${inputs.skillIds.length}, emitted ${emittedSkills.length}${missingSkills.length ? `; missing: ${missingSkills.join(', ')}` : ''}${extraSkills.length ? `; unexpected: ${extraSkills.join(', ')}` : ''})`,
+    });
   }
-  if (emittedAgents.length !== inputs.agentIds.length) {
-    findings.push({ gate: 'counts', path: 'agents', detail: `expected ${inputs.agentIds.length} agents, emitted ${emittedAgents.length}` });
+
+  const expectedAgentFiles = inputs.agentIds.map((id) => `${id}.md`);
+  const expectedAgentSet = new Set(expectedAgentFiles);
+  const emittedAgentSet = new Set(emittedAgents);
+  const missingAgents = expectedAgentFiles.filter((f) => !emittedAgentSet.has(f));
+  const extraAgents = emittedAgents.filter((f) => !expectedAgentSet.has(f));
+  if (missingAgents.length > 0 || extraAgents.length > 0) {
+    findings.push({
+      gate: 'counts',
+      path: 'agents',
+      detail: `agent set mismatch (expected ${expectedAgentFiles.length}, emitted ${emittedAgents.length}${missingAgents.length ? `; missing: ${missingAgents.join(', ')}` : ''}${extraAgents.length ? `; unexpected: ${extraAgents.join(', ')}` : ''})`,
+    });
   }
   if (filesScanned === 0) {
     findings.push({ gate: 'counts', path: '.', detail: 'vacuous scan: 0 files scanned' });
@@ -697,7 +778,6 @@ function main(argv) {
   const agents = args.agents ?? 'all';
 
   try {
-    // `--check` without `--set` or `--skills` gates both `curated` and `full` presets.
     if (args.check && !args.set && !args.skills) {
       const results = SKILL_SETS.map((preset) => build({ root, set: preset, agents }));
       const allFindings = results.flatMap((r) => r.findings.map((f) => ({ preset: r.preset, ...f })));

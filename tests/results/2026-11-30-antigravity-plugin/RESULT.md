@@ -19,7 +19,7 @@ After `agy plugin install "$T/curated"` in an isolated `HOME`:
 - Top-level entries: `LICENSE`, `README.md`, `agents/`, `assets/`, `plugin.json`, `skills/` (`1.5 MB` total).
 - Zero repository bloat (`viz/`, `tests/`, `i18n/`, `cli/`, `scripts/`, `node_modules/` absent).
 - Zero scaffolding (`skills/_template/` and `agents/_template.md` absent).
-- `agy plugin list --json` reports `name: "agent-almanac"`, `version: "1.9.1"`, `enabled: true`, `source: "antigravity"`, `skills: 28`, `agents: 76`.
+- `agy plugin list --json` reports `name: "agent-almanac"`, `version: "1.9.1"`, `enabled: true`, `source: "antigravity"`, `skills` array of 28 IDs, and `agents` array of 76 IDs.
 - `agy agent` prints **76** agents (all 76 registry personas, translated with YAML-sequence `tools:` and Claude `model:` tiers omitted).
 
 ## Recipe
