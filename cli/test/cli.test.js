@@ -1694,7 +1694,7 @@ describe('Antigravity CLI adapter (#1129)', () => {
 
     // Unreadable sidecar is surfaced in listInstalled and reported by auditAll() without counting as installed (#1129 round 1, S3)
     writeFileSync(sidecar('full-agent'), '{not valid json');
-    const [audited] = await auditAll([adapter], proj, 'global', { almanacRoot: src });
+    const [audited] = await auditAll([adapter], proj, 'global', false);
     assert.equal(audited.ok.some((l) => /agents installed/.test(l)), false);
     assert.equal(audited.warnings.some((w) => /copy marker agent-almanac cannot read/.test(w) && w.includes('full-agent')), true, JSON.stringify(audited.warnings));
     rmSync(agentFile('full-agent'));

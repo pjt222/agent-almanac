@@ -52,8 +52,8 @@ Measured against `agy`'s plugin loader (`agy plugin validate --strict --json`); 
 ### Staging-dir conclusion
 
 Antigravity does **not** skip dot-prefixed folders at depth 1, so a 1-level dot-prefixed skill directory is scanned as a skill. However, Antigravity scans skill and agent directories **one level deep**, and `cli/lib/placement.js` stages entries **two levels deep** inside `.agent-almanac-staging-XXXXXX/`:
-- For **directories (skills)**: `placeCopy()` stages `<base>/.agent-almanac-staging-XXXXXX/<name>/SKILL.md` (`placement.js:731-738`) and `discard()` renames directories to `<base>/.agent-almanac-staging-XXXXXX/removed/SKILL.md` (`placement.js:450-452`).
-- For **regular files (agents)**: `placeCopy()` stages `<base>/.agent-almanac-staging-XXXXXX/<name>.md` (and `replaced` / `replaced-marker` on replace, `placement.js:738,745-746`), while `discard()` unlinks regular files directly (`!isDir`, no staging directory).
+- For **directories (skills)**: `placeCopy()` stages `<base>/.agent-almanac-staging-XXXXXX/<name>/SKILL.md` (`placement.js:732-739`) and `discard()` renames directories to `<base>/.agent-almanac-staging-XXXXXX/removed/SKILL.md` (`placement.js:451-453`).
+- For **regular files (agents)**: `placeCopy()` stages `<base>/.agent-almanac-staging-XXXXXX/<name>.md` (and `replaced` / `replaced-marker` on replace, `placement.js:739,746-747`), while `discard()` unlinks regular files directly (`!isDir`, no staging directory).
 
 Neither `agy agent` nor `agy plugin validate --strict --json` scans those 2-level leftovers, so `cli/lib/placement.js` requires no staging-location change for Antigravity CLI.
 
