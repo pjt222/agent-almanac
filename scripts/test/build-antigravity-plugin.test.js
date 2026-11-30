@@ -138,6 +138,17 @@ test('clean curated build: exit 0, exact owned root, no _template/viz/tests/i18n
     // Re-running --out over an existing clean plugin build succeeds in place
     const r2 = run(root, ['--out', out]);
     assert.equal(r2.status, 0, r2.stderr + r2.stdout);
+
+    // String-format package.json author parses name and https url cleanly
+    const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+    pkg.author = 'Ada Lovelace <ada@example.org> (https://example.org/ada)';
+    writeFileSync(join(root, 'package.json'), JSON.stringify(pkg, null, 2));
+    const rStr = run(root, ['--out', out]);
+    assert.equal(rStr.status, 0, rStr.stderr + rStr.stdout);
+    assert.deepEqual(JSON.parse(readFileSync(join(out, 'plugin.json'), 'utf8')).author, {
+      name: 'Ada Lovelace',
+      url: 'https://example.org/ada',
+    });
   } finally {
     rmTree(root);
   }

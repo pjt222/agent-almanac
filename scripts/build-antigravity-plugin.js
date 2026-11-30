@@ -141,10 +141,15 @@ function parseCsvIds(raw, label) {
 function normalizeAuthor(author) {
   if (!author) return undefined;
   if (typeof author === 'string') {
-    const urlMatch = author.match(/\((https:\/\/[^)]+)\)/);
-    const name = author.replace(/<[^>]*>/g, '').replace(/\([^)]*\)/g, '').trim();
+    const trimmed = author.trim();
+    if (!trimmed) return undefined;
+    const urlStart = trimmed.indexOf('(https://');
+    const urlEnd = urlStart !== -1 ? trimmed.indexOf(')', urlStart) : -1;
+    const url = urlStart !== -1 && urlEnd !== -1 ? trimmed.slice(urlStart + 1, urlEnd) : undefined;
+    const cutoffs = [trimmed.indexOf('<'), trimmed.indexOf('(')].filter((i) => i !== -1);
+    const name = (cutoffs.length > 0 ? trimmed.slice(0, Math.min(...cutoffs)) : trimmed).trim();
     if (!name) return undefined;
-    return urlMatch ? { name, url: urlMatch[1] } : name;
+    return url ? { name, url } : name;
   }
   if (typeof author === 'object' && typeof author.name === 'string' && author.name.trim()) {
     const out = { name: author.name.trim() };
