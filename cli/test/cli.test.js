@@ -1483,6 +1483,7 @@ describe('Antigravity CLI adapter (#1129)', () => {
     });
     assert.deepEqual(antigravityAdapterModule.mapAgentTools('Read, WebSearch'), { mapped: ['read_file', 'search_web'], dropped: [] });
     assert.deepEqual(antigravityAdapterModule.mapAgentTools(['constructor', 'toString', 'Read']), { mapped: ['read_file'], dropped: ['constructor', 'toString'] });
+    assert.deepEqual(antigravityAdapterModule.mapAgentTools([null, undefined, '', 'Read']), { mapped: ['read_file'], dropped: [] });
     for (const tier of ['inherit', 'flash_lite', 'flash', 'pro']) {
       assert.deepEqual(antigravityAdapterModule.mapAgentModel(tier), { mapped: tier, dropped: null });
     }
@@ -1557,6 +1558,13 @@ describe('Antigravity CLI adapter (#1129)', () => {
   });
 
   it('lists only generated agents (at both scopes), uninstalls unedited ones, and protects user files, edits, and symlinks', async () => {
+    // Seed preconditions explicitly so this test passes when run in isolation (#1129 round 1, S1).
+    for (const id of ['full-agent', 'readonly-agent', 'users-own']) {
+      rmSync(agentFile(id), { force: true });
+      rmSync(sidecar(id), { force: true });
+    }
+    assert.equal((await install('full-agent')).action, 'created');
+    assert.equal((await install('readonly-agent')).action, 'created');
     writeFileSync(agentFile('users-own'), '---\nname: users-own\ndescription: mine\n---\n');
     const atGlobal = (await new AntigravityAdapter().listInstalled(proj, 'global')).filter((e) => e.type === 'agent').map((e) => e.id).sort();
     const atProject = (await new AntigravityAdapter().listInstalled(proj, 'project')).filter((e) => e.type === 'agent').map((e) => e.id).sort();
@@ -1569,11 +1577,20 @@ describe('Antigravity CLI adapter (#1129)', () => {
     assert.equal(existsSync(agentFile('readonly-agent')), false);
     assert.equal(existsSync(sidecar('readonly-agent')), false);
 
-    // Regenerate note outside copy mode vs inside copy mode
+    // Regenerate note outside copy mode for both already-copied and other-version (#1129 round 1, S2)
+    const regenerate = 'run the same install with `--force` to regenerate it from the current source if it is unedited';
     const alreadyRes = await install('full-agent');
     assert.equal(alreadyRes.action, 'skipped');
     assert.equal(alreadyRes.reason, 'already-copied');
-    assert.match(alreadyRes.note, /already generated from agent-almanac 9\.9\.9-test; run the same install with `--force`/);
+    assert.equal(alreadyRes.note, `already generated from agent-almanac 9.9.9-test; ${regenerate}`);
+
+    rmSync(agentFile('full-agent'));
+    rmSync(sidecar('full-agent'));
+    assert.equal((await install('full-agent', { copyFrom: { name: 'agent-almanac', version: '1.0.0' } })).action, 'created');
+    const otherVerRes = await install('full-agent');
+    assert.equal(otherVerRes.action, 'skipped');
+    assert.equal(otherVerRes.reason, 'other-version');
+    assert.equal(otherVerRes.note, `already generated from agent-almanac 1.0.0; ${regenerate}`);
 
     // Edited generated agent is kept on --force and uninstall
     writeFileSync(agentFile('full-agent'), `${readFileSync(agentFile('full-agent'), 'utf8')}custom line\n`);
@@ -1581,6 +1598,12 @@ describe('Antigravity CLI adapter (#1129)', () => {
     assert.equal((await uninstall('full-agent')).reason, 'edited');
     rmSync(agentFile('full-agent'));
     rmSync(sidecar('full-agent'));
+
+    // dryRun on a normal installable agent reports dry-run and writes nothing (#1129 round 1, S3)
+    const dryRes = await install('full-agent', { dryRun: true });
+    assert.equal(dryRes.action, 'created');
+    assert.equal(dryRes.details, 'dry-run');
+    assert.equal(existsSync(agentFile('full-agent')), false);
 
     // User's own file is kept on install, install --force, and uninstall
     writeFileSync(agentFile('full-agent'), '---\nname: mine\n---\nmine\n');
@@ -1590,11 +1613,11 @@ describe('Antigravity CLI adapter (#1129)', () => {
     }
     rmSync(agentFile('full-agent'));
 
-    // Symlink at path is never touched even with --force
+    // Symlink at path is never touched — including dryRun and --force (#1129 round 1, S3)
     const target = resolve(tmpRoot, 'linked-agent.md');
     writeFileSync(target, '---\nname: full-agent\n---\nlinked\n');
     symlinkSync(target, agentFile('full-agent'));
-    for (const r of [await install('full-agent', { force: true }), await uninstall('full-agent')]) {
+    for (const r of [await install('full-agent', { dryRun: true }), await install('full-agent', { force: true }), await uninstall('full-agent')]) {
       assert.equal(r.action, 'skipped', JSON.stringify(r));
       assert.equal(r.reason, 'foreign');
       assert.match(r.note, /Antigravity's agents folder/);
@@ -1637,9 +1660,14 @@ describe('Antigravity CLI adapter (#1129)', () => {
     assert.equal(agOut.status, 0, agOut.stderr || agOut.stdout);
     assert.equal(existsSync(agentFile('code-reviewer')), false);
     assert.equal(existsSync(sidecar('code-reviewer')), false);
+
+    // Split-adapter #607 warning when both skill and agent are in play at --scope project (#1129 round 1, S3)
+    const splitAudit = spawnCli(['audit', '--scope', 'project', '-f', 'antigravity'], proj);
+    assert.equal(splitAudit.status, 0, splitAudit.stderr || splitAudit.stdout);
+    assert.match(splitAudit.stdout, /Antigravity CLI: agents are global-only; --scope project ignored for agents\./);
   });
 
-  it('install --force regenerates an unedited agent, skips unsupported team items, and surfaces unreadable sidecars in listInstalled', async () => {
+  it('install --force regenerates an unedited agent, skips unsupported team items, and surfaces unreadable sidecars through auditAll', async () => {
     for (const p of [agentFile('full-agent'), sidecar('full-agent')]) rmSync(p, { force: true });
     assert.equal((await install('full-agent')).action, 'created');
     assert.equal(readGenerated('full-agent').fields.description, 'An agent for the test.');
@@ -1664,13 +1692,11 @@ describe('Antigravity CLI adapter (#1129)', () => {
     assert.equal((await adapter.install({ type: 'team', id: 'dyad' }, proj, 'project', { almanacRoot: src })).action, 'skipped');
     assert.equal((await adapter.uninstall({ type: 'team', id: 'dyad' }, proj, 'project', {})).action, 'skipped');
 
-    // Unreadable sidecar is surfaced in listInstalled for auditAll() without counting as an installed agent in audit()
+    // Unreadable sidecar is surfaced in listInstalled and reported by auditAll() without counting as installed (#1129 round 1, S3)
     writeFileSync(sidecar('full-agent'), '{not valid json');
-    const listed = await adapter.listInstalled(proj, 'global');
-    const bad = listed.find((e) => e.id === 'full-agent' && e.type === 'agent');
-    assert.equal(bad?.markerUnreadable, true);
-    const audited = await adapter.audit(proj, 'global', listed);
+    const [audited] = await auditAll([adapter], proj, 'global', { almanacRoot: src });
     assert.equal(audited.ok.some((l) => /agents installed/.test(l)), false);
+    assert.equal(audited.warnings.some((w) => /copy marker agent-almanac cannot read/.test(w) && w.includes('full-agent')), true, JSON.stringify(audited.warnings));
     rmSync(agentFile('full-agent'));
     rmSync(sidecar('full-agent'));
   });
@@ -2904,9 +2930,9 @@ describe('npm package root (#606)', () => {
 // returned `errors: []` outright, so a half-destroyed install audited clean.
 // opencode did report the error but still counted the dangling item in `ok`;
 // #445 aligned it, so all nine then split valid from broken the same way; pi
-// (#1006), the tenth, does too.
+// (#1006), the tenth, and antigravity (#1129), the eleventh, do too.
 //
-// Ten adapters split, and this block holds NINE cases. claude-code is the one
+// Eleven adapters split, and this block holds TEN cases. claude-code is the one
 // left out — and NOT because it is covered. Its direct audit test above (#373)
 // exercises only the healthy path: it audits the real repository root, builds no
 // dangling link, and asserts `errors` is EMPTY, which is exactly what a
@@ -2914,12 +2940,12 @@ describe('npm package root (#606)', () => {
 // (claude-code.js:199) fails nothing — measured with a deletion mutant. It has a
 // second broken branch at :203 that was not mutated; #823 carries both.
 //
-// Both numbers in this paragraph's first sentence — ten, and NINE — are prose
+// Both numbers in this paragraph's first sentence — eleven, and TEN — are prose
 // that no tool reads. pi, the tenth symlink-installing adapter, did join
 // uncovered, as this paragraph predicted, until review round 1 of #1006 added
-// its row; an eleventh would too, the shape #447 had. Gating them is #824.
+// its row; a twelfth would too, the shape #447 had. Gating them is #824.
 //
-// universal and pi are the odd ones here: alone among the ten they ENUMERATE
+// universal, pi and antigravity are the odd ones here: alone among the eleven they ENUMERATE
 // the broken ids in the error rather than only counting them (the
 // `broken.map(b => b.id)` in each adapter's errors.push — cited by expression,
 // because a line number here was already wrong once: #607 moved the push and
@@ -4605,8 +4631,8 @@ describe('item names stay inside their install directories', () => {
 
 // ── Link sites (S3-B2) ───────────────────────────────────────────
 //
-// Ten adapters make a link into the content root, at thirteen sites in three
-// shapes: ten skill directories, the opencode and hermes agent files, and
+// Eleven adapters make a link into the content root, at fourteen sites in three
+// shapes: eleven skill directories, the opencode and hermes agent files, and
 // claude-code's whole agents directory. cursor and copilot link too, whatever
 // their declared `strategy` says. The blocks below drive every site in-process,
 // each test in a throwaway tree of its own, so a change to one site's link
@@ -4830,8 +4856,8 @@ describe('link sites: baseline pins (S3-B2 T0)', () => {
     for (const site of LINK_SITES) {
       assert.deepEqual(site.scopes, site.adapter().scopesFor(site.type), site.site);
     }
-    assert.equal(LINK_SITES.length, 13);
-    assert.equal(new Set(LINK_SITES.map((site) => site.adapter().constructor.id)).size, 10);
+    assert.equal(LINK_SITES.length, 14);
+    assert.equal(new Set(LINK_SITES.map((site) => site.adapter().constructor.id)).size, 11);
   });
 
   for (const site of LINK_SITES) {
@@ -6197,7 +6223,7 @@ describe('copy placement: a remove or replace that fails part way says what it l
 
 describe('copy placement at every link site (#606 part 2)', () => {
   // The AC tests claude-code and universal and leaves the rest to shared
-  // logic; this makes that literal for all thirteen sites, at every scope each
+  // logic; this makes that literal for all fourteen sites, at every scope each
   // declares (critique F4: one row per site, not per adapter, so the three
   // sites that are not a skill directory are covered too).
   let tmpRoot;

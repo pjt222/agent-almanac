@@ -2,10 +2,12 @@
  * antigravity.js — Antigravity CLI (`agy`) adapter (#1129).
  *
  * Skills: `<project>/.agents/skills/<id>/` (project) and
- * `~/.gemini/config/skills/<id>/` (global). Antigravity CLI discovers
- * workspace skills in `.agents/skills/` (the same folder the universal adapter
- * targets) and global customizations under `~/.gemini/config/` (plus
- * `~/.gemini/skills/` and, since `agy 1.5.16`, `~/.agents/skills/`).
+ * `~/.gemini/config/skills/<id>/` (global). Per `agy 1.5.20`'s bundled
+ * `agy-customizations` docs (`SKILL.md`, `docs/skills.md`) and `agy changelog`
+ * (1.5.16), Antigravity CLI discovers workspace skills in `.agents/skills/`
+ * (the same folder the universal adapter targets) and global customizations
+ * under `~/.gemini/config/` (and `~/.agents/skills/`, with `~/.gemini` taking
+ * precedence on collisions).
  *
  * Agents: `~/.gemini/config/agents/<id>.md`, global only. Measured with
  * `agy 1.5.20`: `agy agent` discovers `~/.gemini/config/agents/*.md` and
@@ -66,6 +68,7 @@ export function mapAgentTools(tools) {
   const mapped = [];
   const dropped = [];
   for (const raw of list) {
+    if (raw == null) continue;
     const name = String(raw).trim();
     if (name === '') continue;
     const agyName = Object.hasOwn(ANTIGRAVITY_TOOL_MAP, name) ? ANTIGRAVITY_TOOL_MAP[name] : null;
@@ -100,7 +103,7 @@ function readAgentSource(sourcePath) {
   const match = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
   if (!match) return { fields: {}, body: text };
   const fields = yaml.load(match[1]);
-  return { fields: fields && typeof fields === 'object' ? fields : {}, body: match[2] };
+  return { fields: fields && typeof fields === 'object' && !Array.isArray(fields) ? fields : {}, body: match[2] };
 }
 
 /**

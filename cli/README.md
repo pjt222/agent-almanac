@@ -48,9 +48,9 @@ Project-scope skills load only in a project pi trusts. pi asks before it loads a
 
 ### Antigravity CLI (`agy`)
 
-Antigravity CLI reads workspace skills from `.agents/skills/` (shared with `universal`) and global customizations under `~/.gemini/config/` (plus `~/.gemini/skills/` and `~/.agents/skills/`).
+Antigravity CLI reads workspace skills from `.agents/skills/` (shared with `universal`) and global customizations under `~/.gemini/config/` (and `~/.agents/skills/` since `agy 1.5.16`, with `~/.gemini` taking precedence on name collisions).
 
-- **Explicit selection.** `antigravity` is not auto-detected by `detectFrameworks()` because its project skills share `.agents/skills/` with `universal`, which is always detected; use `-f antigravity` for Antigravity-specific global skills (`~/.gemini/config/skills/`) and generated global agents (`~/.gemini/config/agents/`).
+- **Explicit selection.** `antigravity` is not auto-detected by `detectFrameworks()` because its project skills share `.agents/skills/` with `universal`, which is always detected; use `-f antigravity` for Antigravity-specific global skills (`~/.gemini/config/skills/`) and generated global agents (`~/.gemini/config/agents/`). Pass `-f antigravity` to `uninstall` and `scatter` too: plain `scatter` without `-f antigravity` removes project skills via `universal` and clears campfire state while leaving `~/.gemini/config/agents/<id>.md` behind.
 - **Agents.** `install --agent <id> -f antigravity` generates `~/.gemini/config/agents/<id>.md` (global only) with a sidecar marker:
   - Claude Code tool names map to Antigravity built-ins as a YAML sequence (`Read`→`read_file`, `Write`→`write_file`, `Edit`→`edit_file`, `Bash`→`run_command`, `WebSearch`→`search_web`); unmapped tools are dropped and named, and an agent with no mapped tools is skipped.
   - Claude model tiers (`haiku`, `sonnet`, `opus`) are omitted so the agent inherits the session's model; valid Antigravity tiers (`inherit`, `flash_lite`, `flash`, `pro`) are preserved.
