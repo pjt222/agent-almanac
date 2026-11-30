@@ -36,6 +36,8 @@ import { VibeAdapter } from '../adapters/vibe.js';
 const piAgentDir = await import('../lib/pi-agent-dir.js').catch(() => ({}));
 const piAdapterModule = await import('../adapters/pi.js').catch(() => ({}));
 const { PiAdapter } = piAdapterModule;
+const antigravityAdapterModule = await import('../adapters/antigravity.js').catch(() => ({}));
+const { AntigravityAdapter } = antigravityAdapterModule;
 import { renderSprite, composite, canRenderPixelArt } from '../lib/pixel-renderer.js';
 import {
   CAMPFIRE_BURNING, CAMPFIRE_EMBERS, CAMPFIRE_COLD,
@@ -1379,6 +1381,327 @@ describe('pi agents (#1007)', () => {
   });
 });
 
+// ── Antigravity CLI adapter (#1129) ──────────────────────────────
+//
+// Skills: `<project>/.agents/skills/<id>/` (project) and
+// `~/.gemini/config/skills/<id>/` (global).
+// Agents: `~/.gemini/config/agents/<id>.md` (global only, generated): Claude
+// tool names map to Antigravity built-ins as a YAML array (`[]string`), Claude
+// model tiers (`haiku`/`sonnet`/`opus`) are omitted while valid Antigravity
+// tiers (`inherit`/`flash_lite`/`flash`/`pro`) are preserved, and ownership is
+// tracked via placement.js's sidecar marker without ever touching links.
+describe('Antigravity CLI adapter (#1129)', () => {
+  const cliEntry = resolve(ROOT, 'cli/index.js');
+  let tmpRoot;
+  let src;
+  let fakeHome;
+  let proj;
+  const saved = {};
+  const agentsBase = () => resolve(fakeHome, '.gemini/config/agents');
+  const agentFile = (id) => resolve(agentsBase(), `${id}.md`);
+  const sidecar = (id) => resolve(agentsBase(), `.${id}.md.agent-almanac-copy.json`);
+  const item = (id) => ({ type: 'agent', id, sourcePath: resolve(src, 'agents', `${id}.md`) });
+  const install = (id, extra = {}) => new AntigravityAdapter().install(item(id), proj, 'global', { almanacRoot: src, ...extra });
+  const uninstall = (id) => new AntigravityAdapter().uninstall(item(id), proj, 'global', {});
+  const readGenerated = (id) => {
+    const match = readFileSync(agentFile(id), 'utf8').match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
+    assert.ok(match, `no frontmatter in ${agentFile(id)}`);
+    return { fields: yamlLib.load(match[1]), body: match[2] };
+  };
+  const spawnCli = (args, cwd, envOverrides = {}) => {
+    const res = spawnSync(process.execPath, [cliEntry, ...args, '--source', ROOT], {
+      cwd,
+      encoding: 'utf8',
+      timeout: 15000,
+      env: { ...sandboxEnv(fakeHome), ...envOverrides },
+    });
+    assert.equal(res.error, undefined, `CLI spawn error: ${res.error}\n${res.stderr ?? ''}`);
+    assert.equal(res.signal, null, `CLI killed by ${res.signal}\n${res.stderr ?? ''}`);
+    return res;
+  };
+
+  before(() => {
+    tmpRoot = realpathSync(mkdtempSync(resolve(tmpdir(), 'almanac-antigravity-')));
+    src = resolve(tmpRoot, 'src');
+    fakeHome = resolve(tmpRoot, 'home');
+    proj = resolve(tmpRoot, 'proj');
+    mkdirSync(resolve(src, 'agents'), { recursive: true });
+    mkdirSync(fakeHome, { recursive: true });
+    mkdirSync(proj, { recursive: true });
+    writeFileSync(resolve(src, 'package.json'), JSON.stringify({ name: 'agent-almanac', version: '9.9.9-test' }));
+    const agent = (tools, modelLine = 'model: sonnet\n') => `---\nname: x\ndescription: An agent for the test.\ntools: [${tools}]\n${modelLine}---\n\n# Agent\n\nThe body line.\n`;
+    writeFileSync(resolve(src, 'agents/full-agent.md'), agent('Read, Write, Edit, Bash, Grep, Glob, WebFetch, WebSearch'));
+    writeFileSync(resolve(src, 'agents/readonly-agent.md'), agent('Read, Grep, Glob', 'model: opus\n'));
+    writeFileSync(resolve(src, 'agents/pro-agent.md'), agent('Read, Bash', 'model: pro\n'));
+    writeFileSync(resolve(src, 'agents/web-only-agent.md'), agent('Grep, Glob, WebFetch'));
+    writeFileSync(resolve(src, 'agents/quoted-agent.md'), '---\nname: x\ndescription: "@review: uses # and \\"double\\" and \'single\' quotes\\nsecond line"\ntools: [Read]\nmodel: haiku\n---\n\nThe body line.\n');
+    for (const key of SANDBOX_KEYS) saved[key] = process.env[key];
+    Object.assign(process.env, sandboxEnv(fakeHome));
+    for (const key of SANDBOX_KEYS) {
+      if (!(key in sandboxEnv(fakeHome))) delete process.env[key];
+    }
+  });
+
+  after(() => {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    rmTree(tmpRoot);
+  });
+
+  it('is registered in adapters/index.js and declares skill/agent scopes', () => {
+    assert.ok(listAdapterIds().includes('antigravity'));
+    const adapter = getAdapter('antigravity');
+    assert.ok(adapter instanceof AntigravityAdapter);
+    assert.deepEqual(adapter.scopesFor('skill'), ['project', 'global']);
+    assert.deepEqual(adapter.scopesFor('agent'), ['global']);
+  });
+
+  it('detect() checks ~/.gemini/antigravity-cli or <project>/.agent, and detectFrameworks() omits it to avoid colliding with universal', async () => {
+    const adapter = new AntigravityAdapter();
+    const emptyProj = resolve(tmpRoot, 'detect-empty');
+    const dotAgentProj = resolve(tmpRoot, 'detect-dotagent');
+    mkdirSync(emptyProj, { recursive: true });
+    mkdirSync(resolve(dotAgentProj, '.agent'), { recursive: true });
+    assert.equal(await adapter.detect(emptyProj), false);
+    assert.equal(await adapter.detect(dotAgentProj), true);
+    assert.equal(detectFrameworks(dotAgentProj).some((d) => d.id === 'antigravity'), false);
+    mkdirSync(resolve(fakeHome, '.gemini/antigravity-cli'), { recursive: true });
+    try {
+      assert.equal(await adapter.detect(emptyProj), true);
+      assert.equal(detectFrameworks(emptyProj).some((d) => d.id === 'antigravity'), false);
+    } finally {
+      rmTree(resolve(fakeHome, '.gemini/antigravity-cli'));
+    }
+  });
+
+  it('maps Claude tool names to Antigravity built-ins and validates model tiers', () => {
+    assert.deepEqual(antigravityAdapterModule.mapAgentTools(['Read', 'Write', 'Edit', 'Bash', 'Grep', 'Glob', 'WebFetch', 'WebSearch', 'Read']), {
+      mapped: ['read_file', 'write_file', 'edit_file', 'run_command', 'search_web'],
+      dropped: ['Grep', 'Glob', 'WebFetch'],
+    });
+    assert.deepEqual(antigravityAdapterModule.mapAgentTools('Read, WebSearch'), { mapped: ['read_file', 'search_web'], dropped: [] });
+    assert.deepEqual(antigravityAdapterModule.mapAgentTools(['constructor', 'toString', 'Read']), { mapped: ['read_file'], dropped: ['constructor', 'toString'] });
+    assert.deepEqual(antigravityAdapterModule.mapAgentTools([null, undefined, '', 'Read']), { mapped: ['read_file'], dropped: [] });
+    for (const tier of ['inherit', 'flash_lite', 'flash', 'pro']) {
+      assert.deepEqual(antigravityAdapterModule.mapAgentModel(tier), { mapped: tier, dropped: null });
+    }
+    for (const tier of ['haiku', 'sonnet', 'opus']) {
+      assert.deepEqual(antigravityAdapterModule.mapAgentModel(tier), { mapped: null, dropped: tier });
+    }
+    assert.deepEqual(antigravityAdapterModule.mapAgentModel(undefined), { mapped: null, dropped: null });
+  });
+
+  it('generates ~/.gemini/config/agents/<id>.md with YAML-list tools, Claude model omitted, body, and sidecar marker', async () => {
+    const result = await install('full-agent');
+    assert.equal(result.action, 'created', JSON.stringify(result));
+    assert.equal(result.path, agentFile('full-agent'));
+    assert.equal(result.details, 'generated');
+    assert.match(result.note, /model "sonnet" omitted \(inherits session model\)/);
+    assert.match(result.note, /tools with no Antigravity built-in were dropped: Grep, Glob, WebFetch/);
+    const { fields, body } = readGenerated('full-agent');
+    assert.equal(Array.isArray(fields.tools), true, 'agy requires tools: to be a YAML sequence, not a string');
+    assert.deepEqual(fields, {
+      name: 'full-agent',
+      description: 'An agent for the test.',
+      tools: ['read_file', 'write_file', 'edit_file', 'run_command', 'search_web'],
+    });
+    assert.equal('model' in fields, false);
+    assert.ok(body.includes('The body line.'), body);
+    assert.equal(existsSync(sidecar('full-agent')), true);
+  });
+
+  it('preserves valid Antigravity model tiers when present in source', async () => {
+    const result = await install('pro-agent');
+    assert.equal(result.action, 'created', JSON.stringify(result));
+    assert.equal(result.note, undefined);
+    const { fields } = readGenerated('pro-agent');
+    assert.deepEqual(fields, {
+      name: 'pro-agent',
+      description: 'An agent for the test.',
+      tools: ['read_file', 'run_command'],
+      model: 'pro',
+    });
+    rmSync(agentFile('pro-agent'));
+    rmSync(sidecar('pro-agent'));
+  });
+
+  it('quotes special-character descriptions cleanly and keeps read-only agents read-only', async () => {
+    assert.equal((await install('quoted-agent')).action, 'created');
+    assert.equal(readGenerated('quoted-agent').fields.description, '@review: uses # and "double" and \'single\' quotes\nsecond line');
+    rmSync(agentFile('quoted-agent'));
+    rmSync(sidecar('quoted-agent'));
+
+    assert.equal((await install('readonly-agent')).action, 'created');
+    assert.deepEqual(readGenerated('readonly-agent').fields.tools, ['read_file']);
+    assert.equal('model' in readGenerated('readonly-agent').fields, false);
+  });
+
+  it('refuses agents with no Antigravity built-in tools (including dryRun) and falls back to item.tools', async () => {
+    const webRes = await install('web-only-agent');
+    assert.equal(webRes.action, 'skipped');
+    assert.match(webRes.note, /none of its tools has an Antigravity built-in \(Grep, Glob, WebFetch\)/);
+    assert.equal(existsSync(agentFile('web-only-agent')), false);
+    assert.equal((await install('web-only-agent', { dryRun: true })).action, 'skipped');
+
+    writeFileSync(resolve(src, 'agents/notools-agent.md'), '---\nname: x\ndescription: No tools.\n---\n\nBody.\n');
+    const noneRes = await install('notools-agent');
+    assert.equal(noneRes.action, 'skipped');
+    assert.equal(noneRes.note, 'none of its tools has an Antigravity built-in (it declares none); not installed');
+
+    const fallbackRes = await new AntigravityAdapter().install({ ...item('notools-agent'), tools: ['Read', 'WebSearch'] }, proj, 'global', { almanacRoot: src });
+    assert.equal(fallbackRes.action, 'created', JSON.stringify(fallbackRes));
+    assert.deepEqual(readGenerated('notools-agent').fields.tools, ['read_file', 'search_web']);
+    rmSync(agentFile('notools-agent'));
+    rmSync(sidecar('notools-agent'));
+  });
+
+  it('lists only generated agents (at both scopes), uninstalls unedited ones, and protects user files, edits, and symlinks', async () => {
+    // Seed preconditions explicitly so this test passes when run in isolation (#1129 round 1, S1).
+    for (const id of ['full-agent', 'readonly-agent', 'users-own']) {
+      rmSync(agentFile(id), { force: true });
+      rmSync(sidecar(id), { force: true });
+    }
+    assert.equal((await install('full-agent')).action, 'created');
+    assert.equal((await install('readonly-agent')).action, 'created');
+    writeFileSync(agentFile('users-own'), '---\nname: users-own\ndescription: mine\n---\n');
+    const atGlobal = (await new AntigravityAdapter().listInstalled(proj, 'global')).filter((e) => e.type === 'agent').map((e) => e.id).sort();
+    const atProject = (await new AntigravityAdapter().listInstalled(proj, 'project')).filter((e) => e.type === 'agent').map((e) => e.id).sort();
+    assert.deepEqual(atGlobal, ['full-agent', 'readonly-agent']);
+    assert.deepEqual(atProject, ['full-agent', 'readonly-agent']);
+
+    // Uninstall removes unedited generated agent + sidecar
+    const removed = await uninstall('readonly-agent');
+    assert.equal(removed.action, 'removed', JSON.stringify(removed));
+    assert.equal(existsSync(agentFile('readonly-agent')), false);
+    assert.equal(existsSync(sidecar('readonly-agent')), false);
+
+    // Regenerate note outside copy mode for both already-copied and other-version (#1129 round 1, S2)
+    const regenerate = 'run the same install with `--force` to regenerate it from the current source if it is unedited';
+    const alreadyRes = await install('full-agent');
+    assert.equal(alreadyRes.action, 'skipped');
+    assert.equal(alreadyRes.reason, 'already-copied');
+    assert.equal(alreadyRes.note, `already generated from agent-almanac 9.9.9-test; ${regenerate}`);
+
+    rmSync(agentFile('full-agent'));
+    rmSync(sidecar('full-agent'));
+    assert.equal((await install('full-agent', { copyFrom: { name: 'agent-almanac', version: '1.0.0' } })).action, 'created');
+    const otherVerRes = await install('full-agent');
+    assert.equal(otherVerRes.action, 'skipped');
+    assert.equal(otherVerRes.reason, 'other-version');
+    assert.equal(otherVerRes.note, `already generated from agent-almanac 1.0.0; ${regenerate}`);
+
+    // Edited generated agent is kept on --force and uninstall
+    writeFileSync(agentFile('full-agent'), `${readFileSync(agentFile('full-agent'), 'utf8')}custom line\n`);
+    assert.equal((await install('full-agent', { force: true })).reason, 'edited');
+    assert.equal((await uninstall('full-agent')).reason, 'edited');
+    rmSync(agentFile('full-agent'));
+    rmSync(sidecar('full-agent'));
+
+    // dryRun on a normal installable agent reports dry-run and writes nothing (#1129 round 1, S3)
+    const dryRes = await install('full-agent', { dryRun: true });
+    assert.equal(dryRes.action, 'created');
+    assert.equal(dryRes.details, 'dry-run');
+    assert.equal(existsSync(agentFile('full-agent')), false);
+
+    // User's own file is kept on install, install --force, and uninstall
+    writeFileSync(agentFile('full-agent'), '---\nname: mine\n---\nmine\n');
+    for (const r of [await install('full-agent'), await install('full-agent', { force: true }), await uninstall('full-agent')]) {
+      assert.equal(r.action, 'skipped', JSON.stringify(r));
+      assert.equal(r.reason, 'foreign');
+    }
+    rmSync(agentFile('full-agent'));
+
+    // Symlink at path is never touched — including dryRun and --force (#1129 round 1, S3)
+    const target = resolve(tmpRoot, 'linked-agent.md');
+    writeFileSync(target, '---\nname: full-agent\n---\nlinked\n');
+    symlinkSync(target, agentFile('full-agent'));
+    for (const r of [await install('full-agent', { dryRun: true }), await install('full-agent', { force: true }), await uninstall('full-agent')]) {
+      assert.equal(r.action, 'skipped', JSON.stringify(r));
+      assert.equal(r.reason, 'foreign');
+      assert.match(r.note, /Antigravity's agents folder/);
+    }
+    assert.equal(lstatSync(agentFile('full-agent')).isSymbolicLink(), true);
+    rmSync(agentFile('full-agent'));
+    rmSync(agentFile('users-own'));
+  });
+
+  it('installs, audits, and uninstalls skills and agents end-to-end via CLI under sandboxEnv (#607, #1071)', () => {
+    // Global skill install + audit + uninstall
+    const skIn = spawnCli(['install', 'commit-changes', '-f', 'antigravity', '-g'], proj);
+    assert.equal(skIn.status, 0, skIn.stderr || skIn.stdout);
+    const globalSkillPath = resolve(fakeHome, '.gemini/config/skills/commit-changes');
+    assert.equal(lstatSync(globalSkillPath).isSymbolicLink(), true);
+    assert.equal(isAbsolute(readlinkSync(globalSkillPath)), true);
+
+    const skAudit = spawnCli(['audit', '-f', 'antigravity', '-g'], proj);
+    assert.equal(skAudit.status, 0, skAudit.stderr || skAudit.stdout);
+    assert.match(skAudit.stdout, /1 skills installed/);
+
+    const skOut = spawnCli(['uninstall', 'commit-changes', '-f', 'antigravity', '-g'], proj);
+    assert.equal(skOut.status, 0, skOut.stderr || skOut.stdout);
+    assert.equal(existsSync(globalSkillPath), false);
+
+    // Agent install with explicit --scope project warns global-only (#607) and writes inside sandbox home (#1071)
+    const agIn = spawnCli(['install', '--agent', 'code-reviewer', '--scope', 'project', '-f', 'antigravity'], proj);
+    assert.equal(agIn.status, 0, agIn.stderr || agIn.stdout);
+    assert.match(agIn.stdout, /Antigravity CLI is global-only; --scope project ignored \(installing to global\)\./);
+    assert.equal(existsSync(agentFile('code-reviewer')), true);
+    const { fields } = readGenerated('code-reviewer');
+    assert.equal(Array.isArray(fields.tools), true);
+    assert.equal('model' in fields, false);
+
+    const agAudit = spawnCli(['audit', '-f', 'antigravity'], proj);
+    assert.equal(agAudit.status, 0, agAudit.stderr || agAudit.stdout);
+    assert.match(agAudit.stdout, /1 agents installed/);
+
+    const agOut = spawnCli(['uninstall', 'code-reviewer', '-f', 'antigravity'], proj);
+    assert.equal(agOut.status, 0, agOut.stderr || agOut.stdout);
+    assert.equal(existsSync(agentFile('code-reviewer')), false);
+    assert.equal(existsSync(sidecar('code-reviewer')), false);
+
+    // Split-adapter #607 warning when both skill and agent are in play at --scope project (#1129 round 1, S3)
+    const splitAudit = spawnCli(['audit', '--scope', 'project', '-f', 'antigravity'], proj);
+    assert.equal(splitAudit.status, 0, splitAudit.stderr || splitAudit.stdout);
+    assert.match(splitAudit.stdout, /Antigravity CLI: agents are global-only; --scope project ignored for agents\./);
+  });
+
+  it('install --force regenerates an unedited agent, skips unsupported team items, and surfaces unreadable sidecars through auditAll', async () => {
+    for (const p of [agentFile('full-agent'), sidecar('full-agent')]) rmSync(p, { force: true });
+    assert.equal((await install('full-agent')).action, 'created');
+    assert.equal(readGenerated('full-agent').fields.description, 'An agent for the test.');
+    const sourcePath = resolve(src, 'agents/full-agent.md');
+    const original = readFileSync(sourcePath, 'utf8');
+    writeFileSync(sourcePath, original.replace('description: An agent for the test.', 'description: Updated agent.'));
+    try {
+      const regen = await install('full-agent', { force: true });
+      assert.equal(regen.action, 'created', JSON.stringify(regen));
+      assert.equal(readGenerated('full-agent').fields.description, 'Updated agent.');
+    } finally {
+      writeFileSync(sourcePath, original);
+    }
+
+    // Copy-mode note stays package-specific
+    const copyRes = await install('full-agent', { placement: 'copy', copyFrom: { name: 'agent-almanac', version: '1.0.0' } });
+    assert.equal(copyRes.action, 'skipped');
+    assert.match(copyRes.note, /`install --force --from-package copy` replaces it/);
+
+    // Team items are skipped on install and uninstall
+    const adapter = new AntigravityAdapter();
+    assert.equal((await adapter.install({ type: 'team', id: 'dyad' }, proj, 'project', { almanacRoot: src })).action, 'skipped');
+    assert.equal((await adapter.uninstall({ type: 'team', id: 'dyad' }, proj, 'project', {})).action, 'skipped');
+
+    // Unreadable sidecar is surfaced in listInstalled and reported by auditAll() without counting as installed (#1129 round 1, S3)
+    writeFileSync(sidecar('full-agent'), '{not valid json');
+    const [audited] = await auditAll([adapter], proj, 'global', false);
+    assert.equal(audited.ok.some((l) => /agents installed/.test(l)), false);
+    assert.equal(audited.warnings.some((w) => /copy marker agent-almanac cannot read/.test(w) && w.includes('full-agent')), true, JSON.stringify(audited.warnings));
+    rmSync(agentFile('full-agent'));
+    rmSync(sidecar('full-agent'));
+  });
+});
+
 // ── generated files: the CLI removes or replaces only its own (#998) ──
 //
 // windsurf's rules, ai-edge's distillations and vibe's agent TOML are files the
@@ -2607,9 +2930,9 @@ describe('npm package root (#606)', () => {
 // returned `errors: []` outright, so a half-destroyed install audited clean.
 // opencode did report the error but still counted the dangling item in `ok`;
 // #445 aligned it, so all nine then split valid from broken the same way; pi
-// (#1006), the tenth, does too.
+// (#1006), the tenth, and antigravity (#1129), the eleventh, do too.
 //
-// Ten adapters split, and this block holds NINE cases. claude-code is the one
+// Eleven adapters split, and this block holds TEN cases. claude-code is the one
 // left out — and NOT because it is covered. Its direct audit test above (#373)
 // exercises only the healthy path: it audits the real repository root, builds no
 // dangling link, and asserts `errors` is EMPTY, which is exactly what a
@@ -2617,12 +2940,12 @@ describe('npm package root (#606)', () => {
 // (claude-code.js:199) fails nothing — measured with a deletion mutant. It has a
 // second broken branch at :203 that was not mutated; #823 carries both.
 //
-// Both numbers in this paragraph's first sentence — ten, and NINE — are prose
+// Both numbers in this paragraph's first sentence — eleven, and TEN — are prose
 // that no tool reads. pi, the tenth symlink-installing adapter, did join
 // uncovered, as this paragraph predicted, until review round 1 of #1006 added
-// its row; an eleventh would too, the shape #447 had. Gating them is #824.
+// its row; a twelfth would too, the shape #447 had. Gating them is #824.
 //
-// universal and pi are the odd ones here: alone among the ten they ENUMERATE
+// universal, pi and antigravity are the odd ones here: alone among the eleven they ENUMERATE
 // the broken ids in the error rather than only counting them (the
 // `broken.map(b => b.id)` in each adapter's errors.push — cited by expression,
 // because a line number here was already wrong once: #607 moved the push and
@@ -2726,6 +3049,13 @@ describe('adapter audits detect broken symlinks', () => {
       ok: `1 skills installed in ${resolve(tmpRoot, 'pi', '.pi/skills')}`,
       errAssert: twoGhostsEnumerated,
       audit: (d) => new PiAdapter().audit(d, 'project'),
+    },
+    {
+      name: 'antigravity', base: 'project', dir: '.agents/skills',
+      extraGhosts: ['ghost-skill-2'],
+      ok: `1 skills installed in ${resolve(tmpRoot, 'antigravity', '.agents/skills')}`,
+      errAssert: twoGhostsEnumerated,
+      audit: (d) => new AntigravityAdapter().audit(d, 'project'),
     },
   ];
 
@@ -4301,8 +4631,8 @@ describe('item names stay inside their install directories', () => {
 
 // ── Link sites (S3-B2) ───────────────────────────────────────────
 //
-// Ten adapters make a link into the content root, at thirteen sites in three
-// shapes: ten skill directories, the opencode and hermes agent files, and
+// Eleven adapters make a link into the content root, at fourteen sites in three
+// shapes: eleven skill directories, the opencode and hermes agent files, and
 // claude-code's whole agents directory. cursor and copilot link too, whatever
 // their declared `strategy` says. The blocks below drive every site in-process,
 // each test in a throwaway tree of its own, so a change to one site's link
@@ -4406,6 +4736,11 @@ const LINK_SITES = [
     // outside the sandbox's home, so a resolver that ignored it would miss (#1006).
     site: 'pi skill', adapter: () => new PiAdapter(), type: 'skill', scopes: ['project', 'global'],
     path: (sb, scope) => resolve(scope === 'global' ? resolve(sb.piAgent, 'skills') : resolve(sb.proj, '.pi/skills'), 'commit-changes'),
+    relTarget: '../../../src/skills/commit-changes',
+  },
+  {
+    site: 'antigravity skill', adapter: () => new AntigravityAdapter(), type: 'skill', scopes: ['project', 'global'],
+    path: (sb, scope) => resolve(scope === 'global' ? resolve(sb.home, '.gemini/config/skills') : resolve(sb.proj, '.agents/skills'), 'commit-changes'),
     relTarget: '../../../src/skills/commit-changes',
   },
   {
@@ -4521,8 +4856,8 @@ describe('link sites: baseline pins (S3-B2 T0)', () => {
     for (const site of LINK_SITES) {
       assert.deepEqual(site.scopes, site.adapter().scopesFor(site.type), site.site);
     }
-    assert.equal(LINK_SITES.length, 13);
-    assert.equal(new Set(LINK_SITES.map((site) => site.adapter().constructor.id)).size, 10);
+    assert.equal(LINK_SITES.length, 14);
+    assert.equal(new Set(LINK_SITES.map((site) => site.adapter().constructor.id)).size, 11);
   });
 
   for (const site of LINK_SITES) {
@@ -5888,7 +6223,7 @@ describe('copy placement: a remove or replace that fails part way says what it l
 
 describe('copy placement at every link site (#606 part 2)', () => {
   // The AC tests claude-code and universal and leaves the rest to shared
-  // logic; this makes that literal for all thirteen sites, at every scope each
+  // logic; this makes that literal for all fourteen sites, at every scope each
   // declares (critique F4: one row per site, not per adapter, so the three
   // sites that are not a skill directory are covered too).
   let tmpRoot;

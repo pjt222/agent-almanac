@@ -833,7 +833,8 @@ program
     // first (#1003, as scatter's failure loop below). A copy already at
     // this version is not news. In link mode a link site keeps what it finds
     // without a note; a generated site (windsurf, ai-edge, vibe agents, pi
-    // agents) names what it kept or took over, and that is printed here too.
+    // agents, antigravity agents) names what it kept or took over, and that is
+    // printed here too.
     if (options.json || !options.quiet) {
       for (const r of installResults) {
         if (r.note && r.reason !== 'already-copied') {

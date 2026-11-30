@@ -326,7 +326,7 @@ export async function auditAll(adapters, projectDir, scope, scopeExplicit = fals
         copies = { ok: [], warnings: [`copies not checked: ${err.message}`] };
       }
     }
-    // Normalised here rather than in all 14 adapters: returning from audit()
+    // Normalised here rather than in all 15 adapters: returning from audit()
     // is what proves the adapter ran to completion, so this is the only place
     // that can set the flag authoritatively.
     results.push({
