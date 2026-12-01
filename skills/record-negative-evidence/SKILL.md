@@ -37,7 +37,7 @@ Every logging and verification practice records what an agent did. This skill re
 ## Inputs
 
 - **Required**: The candidate action and why it was not taken, or, for work that was never noticed, the expected-intent source that says it should have been
-- **Required**: An observer of the non-event other than the actor (an admission layer, a capability boundary, a scheduler ledger)
+- **Required for consequential records** (Step 6): a source of evidence about the non-event outside the actor's own account (an admission layer, a capability boundary's log, a scheduler ledger)
 - **Optional**: The blast radius of the skipped action, for proportional tiering (Step 6)
 - **Optional**: An existing append-only log to write records into
 
@@ -87,7 +87,7 @@ disposition:
 
 - `preconditions_observed` keeps the values the decision read, so a later reader sees what the world looked like and not only the verdict.
 - `last_safe_observation` names the last observation that makes a recheck meaningful. Without it, a recheck can replay the old "no" against the same stale world.
-- `observer` names who wrote the record. When that is the actor, `check.outcome` stays `not_checked` until Step 3.
+- `observer` names who wrote the record. The record's own `check` holds what its writer could check at decision time, so an actor's record carries `not_checked`; a later check is appended as a record of its own (Step 3), never written into this one.
 
 **Expected:** One record per non-event, written when the decision was made, carrying its class's required fields and naming who wrote it.
 
@@ -95,10 +95,17 @@ disposition:
 
 ### Step 3: Break Self-Testimony with a Second Observer
 
-A record written by the agent that skipped is self-testimony: it may well be accurate, but it is an alibi until someone else checks it. Treat it as an index into the evidence, not as the evidence.
+A record written by the agent that skipped is self-testimony: it may well be accurate, but it is an alibi until evidence from outside its own account checks it. Treat it as an index into the evidence, not as the evidence.
 
 1. Pair the actor's record with an observation the actor did not write: an admission-layer snapshot of what was offered, and a channel-level observation that no matching request was emitted before `expiry`.
-2. Let that observer write the `check`, with one of the outcomes below.
+2. Append that observation as a check record pointing at the disposition, with one of the outcomes below. The disposition itself is never edited:
+
+   ```yaml
+   check_record:
+     check_of: "disp-0730"
+     check: {outcome: verified, checked_by: "chat-gateway", at: "2026-08-18T07:30:04Z", evidence: "refusal log entry 07:30:02Z"}
+   ```
+
 3. Bound the claim to the observer's channel: "no matching request on channel C between T1 and T2", never "the action never happened".
 
 <!-- outcome-vocabulary:begin - byte-identical in verify-agent-output and record-negative-evidence, pinned by scripts/test/outcome-vocabulary.test.js -->
@@ -125,9 +132,9 @@ What counts is where the evidence comes from, not who reads it: `verified`, `fai
 
 For a disposition record the outcomes read as follows. `verified`: within its channel, the observer saw positive evidence for the record, such as the gate's log entry for the rule that fired. `failed`: the observer contradicts the record (the action was emitted after all, or the named rule did not fire). `unresolvable`: the record names a rule, capability, or channel the observer cannot look up, so the record itself is defective. `absent`: the observer looked and found nothing. On a refusal or a deferral, that leaves the record resting on the actor's word alone, so escalate it by tier (Step 6); on a `never_observed` record, it is the finding itself (Step 4).
 
-**Expected:** Every consequential disposition (Step 6) has a `check` written by an observer other than the actor, and its claim is worded as bounded to that observer's channel.
+**Expected:** Every consequential disposition (Step 6) has an appended check that rests on evidence outside the actor's own account, and its claim is worded as bounded to that evidence's channel.
 
-**On failure:** If no second observer exists for a kind of decision, say so in the record (`outcome: not_checked`, `evidence: "no independent observer for this gate"`) and treat the missing observer as a gap to close. Never upgrade the outcome on the actor's word.
+**On failure:** If no source outside the actor exists for a kind of decision, say so when writing the record (`outcome: not_checked`, `evidence: "no independent observer for this gate"`) and treat the missing observer as a gap to close. Never upgrade the outcome on the actor's word.
 
 ### Step 4: Detect Never-Observed Work from an Independent Source
 
@@ -196,7 +203,7 @@ A full morning of a heartbeat loop (a deferral, a refusal, a never-observed run 
 - [ ] Every non-event is classified as `deferred`, `refused`, or `never_observed`, with that class's required fields
 - [ ] Records are written at decision time and name who wrote them (`observer`)
 - [ ] `refused` records carry `rule_that_fired`; `deferred` records carry `owner`, `recheck_trigger`, `last_safe_observation`, and `expiry`
-- [ ] The actor's own records read `outcome: not_checked` until an observer other than the actor checks them
+- [ ] The actor's own records read `outcome: not_checked`; checks are appended as records pointing at them (`check_of`)
 - [ ] Claims are bounded to the observer's channel, never stated about the world
 - [ ] `never_observed` records come from diffing an independent expected-intent source, carry `outcome: absent`, and alert at once; an empty or missing source fails closed
 - [ ] Rechecks append records that point at the original; no disposition is edited in place
@@ -205,7 +212,7 @@ A full morning of a heartbeat loop (a deferral, a refusal, a never-observed run 
 ## Common Pitfalls
 
 - **Completion-only dashboards**: A dashboard that counts only what was done punishes recording what was not, so skips go unlogged. Show dispositions beside completions, or the incentive works against this skill.
-- **Self-testimony read as evidence**: A disposition written by the agent that skipped is that agent's own account. Keep it at `not_checked` until a second observer checks it, however reliable the agent usually is.
+- **Self-testimony read as evidence**: A disposition written by the agent that skipped is that agent's own account. Keep it at `not_checked` until a check resting on evidence outside its account is appended, however reliable the agent usually is.
 - **Reading an empty expected-intent source as "nothing expected"**: A ledger that failed to load lists no work, and a diff against it finds no gaps. Treat an empty or unreadable source as an unobserved window and fail closed.
 - **Folding absence into failure**: An observer that found no trace has not found a contradiction. Record `absent`, not `failed`, and escalate by tier.
 - **Counting outcomes without the class**: `absent` on a deferral means "unconfirmed"; on a `never_observed` record it means "confirmed miss". A dashboard or alert that groups by `outcome` alone mixes the two; group by `class` and `outcome` together.
