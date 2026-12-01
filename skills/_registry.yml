@@ -1,7 +1,7 @@
 version: "1.6"
 generated: "2026-04-07"
 standard: "agentskills.io/specification"
-total_skills: 375
+total_skills: 376
 
 domains:
   r-packages:
@@ -473,7 +473,12 @@ domains:
         path: verify-agent-output/SKILL.md
         complexity: intermediate
         language: multi
-        description: Evidence trails and deliverable validation for inter-agent handoffs
+        description: Evidence trails, deliverable validation, and completion receipts for inter-agent handoffs and external side effects
+      - id: record-negative-evidence
+        path: record-negative-evidence/SKILL.md
+        complexity: intermediate
+        language: multi
+        description: Disposition records for deferred, refused, and never-observed actions, checked by an observer other than the actor
       - id: write-continue-here
         path: write-continue-here/SKILL.md
         complexity: basic

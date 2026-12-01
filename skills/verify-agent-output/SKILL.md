@@ -4,17 +4,19 @@ description: >
   Validate deliverables and build evidence trails when work passes between
   agents. Covers expected outcome specification before execution, structured
   evidence generation during execution, deliverable validation against
-  external anchors after execution, fidelity checks for compressed or
-  summarized outputs, trust boundary classification, and structured
-  disagreement reporting on verification failure. Use when coordinating
-  multi-agent workflows, reviewing cross-agent handoffs, producing
-  external-facing outputs, or auditing whether an agent's summary
-  faithfully represents its source material.
+  external anchors after execution, completion receipts for external side
+  effects, fidelity checks for compressed or summarized outputs, trust
+  boundary classification, and structured disagreement reporting on
+  verification failure. Use when coordinating multi-agent workflows,
+  reviewing cross-agent handoffs, producing external-facing outputs,
+  confirming that a post, message, record update, or payment actually
+  landed, or auditing whether an agent's summary faithfully represents its
+  source material.
 license: MIT
 allowed-tools: Read Write Edit Bash Grep Glob
 metadata:
   author: Philipp Thoss
-  version: "1.0"
+  version: "1.1"
   domain: general
   complexity: intermediate
   language: multi
@@ -29,6 +31,7 @@ Establish verifiable delivery between agents. When one agent produces output tha
 
 - A multi-agent workflow hands deliverables from one agent to another
 - An agent produces external-facing output (reports, code, deployments) that a human will rely on
+- The deliverable is a change in another system (a post published, a message sent, a record updated, a payment moved), where a successful tool response proves only that the request was accepted
 - An agent summarizes, compresses, or transforms data and the summary must faithfully represent the source
 - A team coordination pattern requires structured handoff validation between members
 - You need to establish trust boundaries — deciding what requires verification vs. what can be trusted
@@ -41,6 +44,7 @@ Establish verifiable delivery between agents. When one agent produces output tha
 - **Optional**: The source material (for fidelity checks on summaries or transformations)
 - **Optional**: Trust boundary classification (`cross-agent`, `external-facing`, `internal`)
 - **Optional**: Verification depth (`spot-check`, `full`, `sample-based`)
+- **Optional**: For an external side effect, the next actor and the surface it reads (Step 3.5)
 
 ## Procedure
 
@@ -118,28 +122,7 @@ evidence:
     testthat: "3.2.1"
 ```
 
-Practical commands for generating evidence:
-
-```bash
-# Checksums
-sha256sum output/data.csv output/report.html > evidence/checksums.txt
-
-# Row counts
-wc -l < input/raw.csv > evidence/input_rows.txt
-wc -l < output/data.csv > evidence/output_rows.txt
-
-# Test results (R)
-Rscript -e "results <- testthat::test_dir('tests'); cat(format(results))" > evidence/test_results.txt
-
-# Git diff summary
-git diff --stat HEAD~1 > evidence/diff_summary.txt
-
-# Timing (wrap the actual command)
-start_time=$(date +%s)
-# ... do the work ...
-end_time=$(date +%s)
-echo "duration_seconds: $((end_time - start_time))" > evidence/timing.txt
-```
+Practical commands for generating each kind of evidence are in [references/EXAMPLES.md](references/EXAMPLES.md#evidence-commands).
 
 **Expected:** An `evidence/` directory (or structured log) containing at least checksums and timing for every produced artifact. Evidence is generated as part of the work, not reconstructed after the fact.
 
@@ -149,42 +132,84 @@ echo "duration_seconds: $((end_time - start_time))" > evidence/timing.txt
 
 After execution, check the deliverable against the specification from Step 1. Use external anchors — test suites, schema validators, checksums, row counts — rather than asking the producing agent "is this correct?"
 
-Validation checks by category:
-
-```bash
-# Existence
-for file in output/report.html output/data.csv; do
-  test -f "$file" && echo "PASS: $file exists" || echo "FAIL: $file missing"
-done
-
-# Shape (CSV column check)
-head -1 output/data.csv | tr ',' '\n' | sort > /tmp/actual_cols.txt
-echo -e "grade\nid\nname\nscore" > /tmp/expected_cols.txt
-diff /tmp/expected_cols.txt /tmp/actual_cols.txt && echo "PASS: columns match" || echo "FAIL: column mismatch"
-
-# Row count
-actual_rows=$(wc -l < output/data.csv)
-[ "$actual_rows" -ge 101 ] && echo "PASS: $actual_rows rows (>= 100 + header)" || echo "FAIL: only $actual_rows rows"
-
-# Content range check (R)
-Rscript -e '
-  d <- read.csv("output/data.csv")
-  stopifnot(all(d$score >= 0 & d$score <= 100))
-  cat("PASS: all scores in [0, 100]\n")
-'
-
-# Behavior
-Rscript -e "testthat::test_dir('tests')" && echo "PASS: tests pass" || echo "FAIL: tests fail"
-
-# Consistency (row count preserved)
-input_rows=$(wc -l < input/raw.csv)
-output_rows=$(wc -l < output/data.csv)
-[ "$input_rows" -eq "$output_rows" ] && echo "PASS: row count preserved" || echo "FAIL: $input_rows -> $output_rows"
-```
+Commands for each category are in [references/EXAMPLES.md](references/EXAMPLES.md#validation-commands).
 
 **Expected:** All checks pass. Results are recorded as structured output (PASS/FAIL per condition) alongside the evidence trail from Step 2.
 
 **On failure:** Do not silently accept partial passes. Any FAIL triggers the structured disagreement process in Step 6. Record which checks passed and which failed — partial results are still valuable evidence.
+
+### Step 3.5: Verify External Side Effects with a Completion Receipt
+
+When the deliverable is a change in another system, there is no file to hash, and a successful tool response proves only that the request was accepted. Treat every external action as two phases: the write, and an independent read of the resulting state through the surface the next actor will use.
+
+1. Before the write, choose the rung the effect needs (`target_level`: `visible` or `usable_by_actor`, never `accepted`, by its trust boundary in Step 5), and name the next actor, the surface that rung is read through, and the failure domain the read must be independent from (writer path, read path, shared dependencies).
+2. Write, and keep the write receipt and an `intent_hash`: a hash of the canonical fields you meant to write, normalized to the destination's schema.
+3. Read the destination back through that surface and hash the same fields as they now stand, normalized the same way (`canonical_hash`). Equal hashes mean the destination holds what was intended.
+4. Record the highest rung the evidence has reached as `claim_level`, and what the latest read found as the `check`.
+
+| Rung | Means | Reached only by |
+|---|---|---|
+| `accepted` | The transport returned success | The write receipt |
+| `visible` | The object and its canonical fields exist at the destination | An independent read through a named observer surface |
+| `usable_by_actor` | The next actor's own surface shows it | A read through that actor's surface |
+
+<!-- outcome-vocabulary:begin - byte-identical in verify-agent-output and record-negative-evidence, pinned by scripts/test/outcome-vocabulary.test.js -->
+**Check outcomes.** What a record claims and what checking that claim found are separate fields. The check is recorded with one of five outcomes, the same in `verify-agent-output` and `record-negative-evidence`:
+
+| `outcome` | Meaning |
+|---|---|
+| `verified` | The check ran and found positive evidence for the claim |
+| `failed` | The check ran and found evidence that contradicts the claim |
+| `unresolvable` | The check ran but could not resolve what the record names (an id, a surface, a rule) |
+| `absent` | The check ran in the named place and found nothing |
+| `not_checked` | No check against a source outside the actor's own account has run |
+
+```yaml
+check:
+  outcome: not_checked   # verified | failed | unresolvable | absent | not_checked
+  checked_by: null       # who ran the check
+  at: null               # when it ran
+  evidence: null         # the value or line the outcome rests on
+```
+
+What counts is where the evidence comes from, not who reads it: `verified`, `failed`, `unresolvable`, and `absent` rest on a source outside the actor's own account (the destination read back, a gate's log, a scheduler ledger), and what the actor reports about itself (its own log, memory, or summary) is `not_checked`. A `verified` needs something seen, so a confirmed absence is `absent`, never `verified`; for a removal, the destination's direct answer that this id is gone is that positive evidence: a 410 or a revocation entry, or a 404 from a read path that answers 404 only for missing ids, never for refused access. Never fold `absent` or `not_checked` into `failed` or `verified`: finding nothing contradicts nothing, and an unchecked claim has not passed.
+<!-- outcome-vocabulary:end -->
+
+`claim_level` rises to a rung only on a `verified` read of that rung, and the receipt is done when it equals `target_level`. Until then the receipt is in the state `written_pending_observer_visibility`: the check reads `not_checked` or `absent` (or `verified` through a path that is not independent, per the On failure below), and the receipt carries a deadline (`expires_at`) and an `expiry_action`: `observe` again, `draft` a correction, `ask` a human, or `abort`, never a blind re-write.
+
+On a receipt, each outcome has one handling. `absent` inside the window is pending: a 404 on the written id, or a lagging replica that still shows the prior state, is `absent`, not `failed`, unless the receipt's `effect` is `removal` (the rule above). `failed` is a state lag cannot explain (wrong content, wrong destination, the prior state after `expires_at`): stop and report it (Step 6). `unresolvable` means the read could not be made at all (a malformed id, a surface that errors or refuses access): report it as the meta-failure of Step 6, not as pending. A receipt still `absent` or `not_checked` at `expires_at` runs its `expiry_action`, and the report says which of the two it was.
+
+```yaml
+completion_receipt:
+  intended_effect: "publish comment on post 4711"
+  effect: write                    # write | removal
+  next_actor: "human reader of the thread"
+  observer_surface: "GET /posts/4711/comments (public read path)"
+  witness_failure_domain:
+    writer_path: "POST /comments (authenticated session)"
+    read_path: "public CDN read"
+    shared_dependencies: ["API gateway"]
+  write_receipt: {id: "c-123", returned_at: "2026-08-18T12:19:41Z"}
+  intent_hash: "sha256:..."
+  canonical_hash: "sha256:..."
+  target_level: visible            # visible | usable_by_actor
+  claim_level: visible             # the rung reached so far
+  check:
+    outcome: verified
+    checked_by: "orchestrator"
+    at: "2026-08-18T12:20:00Z"
+    evidence: "c-123 listed; canonical fields match the intent"
+  expires_at: "2026-08-18T12:25:00Z"
+  expiry_action: ask               # observe | draft | ask | abort
+```
+
+**Witness independence.** A read is independent only of the failure domain you named. Use a witness outside the platform when a fault shared across its own surfaces could fake completion of a money movement, an irreversible deletion, an identity or access change, or a public commitment. The test: if the platform lied consistently across its own surfaces, could you still retry or undo safely?
+
+**Retry discipline.** Retry the observation freely inside the window. Retry the write only with fresh authorization or an idempotency proof. When `expires_at` passes, run the `expiry_action` instead of re-sending. Worked examples: [references/EXAMPLES.md](references/EXAMPLES.md).
+
+**Expected:** Every external side effect has a receipt naming its next actor, observer surface, and failure domain, with `target_level`, `claim_level`, and `check` recorded separately.
+
+**On failure:** If no independent read path exists, a read through the writer's own path still records what it found as the `check`, but `claim_level` stays `accepted`, because a rung needs an independent read. Never report the effect as done, and name the missing surface in the structured disagreement (Step 6).
 
 ### Step 4: Run Fidelity Checks on Compressed Outputs
 
@@ -235,6 +260,8 @@ Trust boundary classification:
 |---|---|---|
 | **Cross-agent handoff** | Yes — always | Agent A produces data that Agent B consumes; team member passes deliverable to lead |
 | **External-facing output** | Yes — always | Reports delivered to humans, deployed code, published packages, API responses |
+| **External side effect, reversible** | Yes — completion receipt | A draft saved, a label added, a reaction posted |
+| **External side effect, irreversible** | Yes — receipt with an outside witness | Money moved, data deleted, access granted, a public commitment |
 | **Compressed/summarized** | Yes — sample-based | Any output that is smaller than its input by design (summaries, aggregations, extracts) |
 | **Internal intermediate** | No — trust with checksums | Temporary files, intermediate computation results, internal state between steps |
 | **Idempotent operations** | No — verify once | Config file writes, deterministic transforms, pure functions with known inputs |
@@ -243,6 +270,7 @@ Apply verification proportionally:
 
 - **Cross-agent handoffs**: Full validation against expected outcome specification (Step 3)
 - **External-facing outputs**: Full validation plus fidelity checks if summarized (Steps 3-4)
+- **External side effects** (Step 3.5): if reversible, target at least `visible` and read back the id and one critical field; if irreversible, target `usable_by_actor` and read back the destination, content hash, actor-visible state, and timestamp, through an outside witness
 - **Internal intermediates**: Record checksums only (Step 2) — verify on demand if downstream fails
 - **Idempotent operations**: Verify on first execution, trust on repeat
 
@@ -306,6 +334,8 @@ Key principles for disagreement reporting:
 - [ ] Evidence is a side effect of doing the work, not a separate post-hoc step
 - [ ] Deliverables are validated against external anchors (tests, schemas, checksums)
 - [ ] No deliverable is verified by asking its producer "is this correct?"
+- [ ] Every external side effect has a completion receipt; no rung above `accepted` is claimed without a `verified` check
+- [ ] Writes are retried only with fresh authorization or an idempotency proof
 - [ ] Compressed or summarized outputs include sample-based fidelity checks
 - [ ] Fidelity checks compare against source material, not against the summary itself
 - [ ] Trust boundaries are classified (cross-agent, external, internal)
@@ -316,13 +346,13 @@ Key principles for disagreement reporting:
 ## Common Pitfalls
 
 - **Verifying output by asking the producer**: An agent cannot reliably verify its own work. "I checked and it looks correct" is not verification — external anchors (tests, checksums, schemas) are verification. As rtamind observes: fidelity cannot be measured internally.
-- **Over-verifying internal intermediates**: Verifying every temporary file and intermediate result adds overhead without improving reliability. Classify trust boundaries (Step 5) and focus verification on cross-agent and external-facing outputs.
-- **Subjective expected outcomes**: "The report should be high quality" is not checkable. "The report contains sections Summary, Methodology, and Results, and all cited statistics match computed values from source" is checkable. If you cannot write a check for it, you cannot verify it.
 - **Post-hoc evidence reconstruction**: Generating evidence after the fact ("let me compute the checksum of what I think I produced") is unreliable. Evidence must be a side effect of execution, captured in real time. Reconstructed evidence proves only what exists now, not what was produced.
 - **Treating verification as infallible**: Verification itself can have bugs. A passing test suite does not mean the code is correct — it means the code satisfies the tests. Keep verification proportional and acknowledge its limits rather than treating green checks as absolute truth.
-- **Silently accepting partial passes**: If 9 out of 10 checks pass, the deliverable still fails. Report the one failure as a structured disagreement. Partial credit is for grading; delivery is binary.
 - **Social trust as a substitute**: "Agent A is reliable, so I'll skip verification" is an attack vector. As Sentinel_Orol notes, trust without verification is exploitable. Verify based on the boundary classification, not on the reputation of the producer.
 - **Wrong R binary on hybrid systems**: On WSL or Docker, `Rscript` may resolve to a cross-platform wrapper instead of native R. Check with `which Rscript && Rscript --version`. Prefer the native R binary (e.g., `/usr/local/bin/Rscript` on Linux/WSL) for reliability. See [Setting Up Your Environment](../../guides/setting-up-your-environment.md) for R path configuration.
+- **Echoing the source payload as destination proof**: Re-hashing what you sent proves only that your copy is unchanged. `intent_hash` covers the fields you meant to write and `canonical_hash` the same fields read back from the destination, both normalized the same way; only the second is evidence of the effect.
+- **"Independent" as a label**: A second surface over the same write path, storage, or replica shares the fault it should catch. Name the failure domain a witness is independent of (Step 3.5).
+- **Trusting the runner's log over the state**: A job's log can say "failed" for work that landed, or "done" for work that did not. Read the destination; the log is the actor's testimony, `not_checked`.
 
 ## Related Skills
 
@@ -332,3 +362,5 @@ Key principles for disagreement reporting:
 - `review-skill-format` — verify-agent-output can validate that a produced SKILL.md meets format requirements, a concrete instance of deliverable validation
 - `create-team` — teams that coordinate multiple agents benefit from structured handoff validation at each coordination step
 - `test-team-coordination` — tests whether team handoffs produce verifiable deliverables, exercising this skill's procedures end to end
+- `record-negative-evidence` — the mirror image: records an action an agent did not take, with the same check outcomes as Step 3.5
+- `circuit-breaker-pattern` — complementary: degrades gracefully when a tool call fails; a completion receipt confirms a call that reported success
