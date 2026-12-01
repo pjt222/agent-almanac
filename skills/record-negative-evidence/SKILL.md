@@ -73,6 +73,7 @@ Write the record at decision time, not afterwards. A record reconstructed later 
 disposition:
   id: "disp-0715-digest"
   class: deferred                  # deferred | refused | never_observed
+  tier: low                        # low | consequential (Step 6)
   candidate_action: "post the morning digest to the ops channel"
   preconditions_observed:          # the values the decision read
     digest_age_sec: 41200

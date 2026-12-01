@@ -25,8 +25,8 @@ Cron appends a line to a scheduler ledger before it starts the agent. That ledge
 `records.jsonl`, written by the agent, and by the gateway when it checks a refusal:
 
 ```jsonl
-{"run_id": "run-0715", "disposition": {"id": "disp-0715", "class": "deferred", "candidate_action": "post digest to ops channel", "preconditions_observed": {"digest_age_sec": 41200}, "rule_that_fired": "freshness_guard", "owner": "heartbeat-operator", "recheck_trigger": "next digest refresh", "last_safe_observation": "2026-08-18T05:30:00Z", "expiry": "2026-08-19T07:00:00Z", "observer": "heartbeat-agent", "check": {"outcome": "not_checked", "checked_by": null, "at": null, "evidence": null}}}
-{"run_id": "run-0730", "disposition": {"id": "disp-0730", "class": "refused", "candidate_action": "post the handover note to the exec channel", "capability": "chat:post", "caller": "heartbeat-agent", "rule_that_fired": "channel_allowlist", "observer": "heartbeat-agent", "check": {"outcome": "not_checked", "checked_by": null, "at": null, "evidence": null}}}
+{"run_id": "run-0715", "disposition": {"id": "disp-0715", "class": "deferred", "tier": "low", "candidate_action": "post digest to ops channel", "preconditions_observed": {"digest_age_sec": 41200}, "rule_that_fired": "freshness_guard", "owner": "heartbeat-operator", "recheck_trigger": "next digest refresh", "last_safe_observation": "2026-08-18T05:30:00Z", "expiry": "2026-08-19T07:00:00Z", "observer": "heartbeat-agent", "check": {"outcome": "not_checked", "checked_by": null, "at": null, "evidence": null}}}
+{"run_id": "run-0730", "disposition": {"id": "disp-0730", "class": "refused", "tier": "consequential", "candidate_action": "post the handover note to the exec channel", "capability": "chat:post", "caller": "heartbeat-agent", "rule_that_fired": "channel_allowlist", "observer": "heartbeat-agent", "check": {"outcome": "not_checked", "checked_by": null, "at": null, "evidence": null}}}
 {"run_id": "run-0730", "check_of": "disp-0730", "check": {"outcome": "verified", "checked_by": "chat-gateway", "at": "2026-08-18T07:30:04Z", "evidence": "gateway refusal log: channel_allowlist, exec channel, caller heartbeat-agent, 07:30:02Z"}}
 {"run_id": "run-0800", "recheck": {"id": "disp-0715/recheck-1", "recheck_of": "disp-0715", "at": "2026-08-18T08:00:03Z", "preconditions_observed": {"digest_age_sec": 900}, "result": "acted", "action_receipt": "receipt-0800"}}
 ```
@@ -78,6 +78,7 @@ for run, window in zip(missing, windows):
     print(json.dumps({"run_id": run["run_id"], "disposition": {
         "id": f"disp-{run['run_id']}-never-observed",
         "class": "never_observed",
+        "tier": "consequential",
         "candidate_action": f"the post scheduled for {run['run_id']}",
         "expected_intent_source": scheduler_file,
         "window": window,
