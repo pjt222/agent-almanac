@@ -4,10 +4,10 @@ Every id, channel, and timestamp below is invented. The shape is a real one: a s
 
 ## The Loop
 
-A heartbeat agent runs every 15 minutes from cron. Each run considers one candidate action: post the latest digest to an ops channel. Two gates guard the post:
+A heartbeat agent runs every 15 minutes from cron. Each run considers the one post its configuration schedules for that slot. Two gates guard posting:
 
 - `freshness_guard` defers the post while the digest is older than `DIGEST_MAX_AGE_SEC` (36000 seconds); the next digest refresh is the recheck trigger.
-- `daily_post_cap` refuses a post once three have gone out that day. The gateway that enforces it logs every refusal on its own side.
+- `channel_allowlist` refuses a post to any channel outside the agent's allowlist; only a changed allowlist reopens it. The gateway that enforces it logs every refusal on its own side.
 
 Cron appends a line to a scheduler ledger before it starts the agent. That ledger is the expected-intent source: it is written by something other than the agent, before the agent can decide anything.
 
@@ -26,8 +26,8 @@ Cron appends a line to a scheduler ledger before it starts the agent. That ledge
 
 ```jsonl
 {"run_id": "run-0715", "disposition": {"id": "disp-0715", "class": "deferred", "candidate_action": "post digest to ops channel", "preconditions_observed": {"digest_age_sec": 41200}, "rule_that_fired": "freshness_guard", "owner": "heartbeat-operator", "recheck_trigger": "next digest refresh", "last_safe_observation": "2026-08-18T05:30:00Z", "expiry": "2026-08-19T07:00:00Z", "observer": "heartbeat-agent", "check": {"outcome": "not_checked", "checked_by": null, "at": null, "evidence": null}}}
-{"run_id": "run-0730", "disposition": {"id": "disp-0730", "class": "refused", "candidate_action": "post digest to ops channel", "capability": "chat:post", "caller": "heartbeat-agent", "rule_that_fired": "daily_post_cap", "observer": "heartbeat-agent", "check": {"outcome": "not_checked", "checked_by": null, "at": null, "evidence": null}}}
-{"run_id": "run-0730", "check_of": "disp-0730", "check": {"outcome": "verified", "checked_by": "chat-gateway", "at": "2026-08-18T07:30:04Z", "evidence": "gateway refusal log: daily_post_cap, caller heartbeat-agent, 07:30:02Z"}}
+{"run_id": "run-0730", "disposition": {"id": "disp-0730", "class": "refused", "candidate_action": "post the handover note to the exec channel", "capability": "chat:post", "caller": "heartbeat-agent", "rule_that_fired": "channel_allowlist", "observer": "heartbeat-agent", "check": {"outcome": "not_checked", "checked_by": null, "at": null, "evidence": null}}}
+{"run_id": "run-0730", "check_of": "disp-0730", "check": {"outcome": "verified", "checked_by": "chat-gateway", "at": "2026-08-18T07:30:04Z", "evidence": "gateway refusal log: channel_allowlist, exec channel, caller heartbeat-agent, 07:30:02Z"}}
 {"run_id": "run-0800", "recheck": {"id": "disp-0715/recheck-1", "recheck_of": "disp-0715", "at": "2026-08-18T08:00:03Z", "preconditions_observed": {"digest_age_sec": 900}, "result": "acted", "action_receipt": "receipt-0800"}}
 ```
 
@@ -38,7 +38,7 @@ The 07:45 run has no line. Cron started the agent, and it crashed while loading 
 | Run | Record | Who wrote it | Check | Reads as |
 |---|---|---|---|---|
 | 07:15 | `deferred`, `freshness_guard` | the agent | `not_checked` | A low-tier deferral on the agent's word, owned by `heartbeat-operator`, rechecked at 08:00 |
-| 07:30 | `refused`, `daily_post_cap` | the agent; the check by the gateway, appended | `verified` | A deliberate refusal, confirmed outside the agent, bounded to the gateway's log and the channel between 07:30 and 08:00 |
+| 07:30 | `refused`, `channel_allowlist` | the agent; the check by the gateway, appended | `verified` | A deliberate refusal, confirmed outside the agent by the gateway's log entry at 07:30:02 |
 | 07:45 | none | nobody | nobody | Indistinguishable from "nothing to do" until Step 4 runs |
 | 08:00 | recheck of `disp-0715`, `acted` | the agent | (the post has its own completion receipt) | The deferral is closed by an appended record; `disp-0715` itself is unchanged |
 
