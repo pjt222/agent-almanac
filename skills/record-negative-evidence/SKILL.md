@@ -107,9 +107,8 @@ A record written by the agent that skipped is self-testimony: it may well be acc
 2. Have the source of that observation (the gate, a watchdog, an orchestrator), not the agent that skipped, append it as a check record pointing at the disposition, with one of the outcomes below. The disposition itself is never edited:
 
    ```yaml
-   check_record:
-     check_of: "disp-0730"
-     check: {outcome: verified, checked_by: "chat-gateway", at: "2026-08-18T07:30:04Z", evidence: "refusal log entry 07:30:02Z"}
+   check_of: "disp-0730"
+   check: {outcome: verified, checked_by: "chat-gateway", at: "2026-08-18T07:30:04Z", evidence: "refusal log entry 07:30:02Z"}
    ```
 
 3. Bound the claim to the observer's channel: "no matching request on channel C between T1 and T2", never "the action never happened".
