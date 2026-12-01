@@ -9,8 +9,10 @@
 //   1. DRIFT: each skill carries exactly one block, and the two blocks are byte-identical.
 //   2. VALUES: the block defines exactly the five outcomes, in its table and in its yaml fence,
 //      and the fence's `check` object has exactly the four fields the records use.
-//   3. USE: every `outcome:` value in either skill's yaml examples, in SKILL.md and in
-//      references/, is one of the five, so a worked example cannot invent a sixth.
+//   3. USE: every `outcome` value written anywhere in either skill's SKILL.md or
+//      references/EXAMPLES.md (any fence, any language, or prose) is one of the five, and every
+//      `check` object in a yaml or jsonl example has exactly the four fields. A value inside a
+//      string the scan cannot see as `outcome: <value>` or `"outcome": "<value>"` is not covered.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -66,20 +68,45 @@ test('the block defines exactly the five outcomes, in its table and in its yaml 
   assert.deepEqual(enumComment.split('|').map((value) => value.trim()), OUTCOMES, 'the fence\'s outcome comment does not list exactly the five outcomes, in order');
 });
 
-test('every outcome used in either skill\'s yaml examples is one of the five', () => {
+const SKILL_FILES = SKILLS.flatMap((id) => [join(REPO_ROOT, 'skills', id, 'SKILL.md'), join(REPO_ROOT, 'skills', id, 'references', 'EXAMPLES.md')])
+  .filter((candidate) => existsSync(candidate));
+const relative = (file) => file.slice(REPO_ROOT.length + 1);
+
+test('every outcome written in either skill, in any fence or in prose, is one of the five', () => {
   let seen = 0;
-  for (const id of SKILLS) {
-    const files = [join(REPO_ROOT, 'skills', id, 'SKILL.md'), join(REPO_ROOT, 'skills', id, 'references', 'EXAMPLES.md')];
-    for (const file of files.filter((candidate) => existsSync(candidate))) {
-      const text = readFileSync(file, 'utf8');
-      for (const [, body] of text.matchAll(/```(?:yaml|jsonl)\n([\s\S]*?)```/g)) {
-        // A key named exactly `outcome` (not `expected_outcome`), its value on the same line.
-        for (const [, value] of body.matchAll(/(?<![A-Za-z_])"?outcome"?:[ \t]*"?([A-Za-z_]+)"?/g)) {
-          seen += 1;
-          assert.ok(OUTCOMES.includes(value), `${file.slice(REPO_ROOT.length + 1)} uses outcome "${value}", which is not one of ${OUTCOMES.join(', ')}`);
-        }
-      }
+  for (const file of SKILL_FILES) {
+    const text = readFileSync(file, 'utf8');
+    // A key named exactly `outcome` (not `expected_outcome`), quoted or not, its value on the same
+    // line. Hyphens are part of the value, so `absent-confirmed` is read whole, not as `absent`.
+    for (const [, value] of text.matchAll(/(?<![A-Za-z_])["'`]?outcome["'`]?[ \t]*:[ \t]*["'`]?([A-Za-z_-]+)/g)) {
+      seen += 1;
+      assert.ok(OUTCOMES.includes(value), `${relative(file)} uses outcome "${value}", which is not one of ${OUTCOMES.join(', ')}`);
     }
   }
-  assert.ok(seen >= 8, `expected the examples to use outcomes at least 8 times, saw ${seen}; is the scan still reading them?`);
+  assert.ok(seen >= 14, `expected at least 14 outcome values across the two skills, saw ${seen}; is the scan still reading them?`);
+});
+
+test('every check object in a yaml or jsonl example has exactly the four fields', () => {
+  let checks = 0;
+  const visit = (node, file) => {
+    if (Array.isArray(node)) return node.forEach((item) => visit(item, file));
+    if (node === null || typeof node !== 'object') return;
+    for (const [key, value] of Object.entries(node)) {
+      if (key === 'check' && value !== null && typeof value === 'object') {
+        checks += 1;
+        assert.deepEqual(Object.keys(value), CHECK_FIELDS, `${relative(file)} has a check object with fields ${Object.keys(value).join(', ')}`);
+      }
+      visit(value, file);
+    }
+  };
+  for (const file of SKILL_FILES) {
+    const text = readFileSync(file, 'utf8');
+    // A fence inside a list item is indented; strip the opener's own indent from its body.
+    for (const [, indent, tag, rawBody] of text.matchAll(/^( *)```(yaml|jsonl)\n([\s\S]*?)^ *```/gm)) {
+      const body = rawBody.split('\n').map((line) => (line.startsWith(indent) ? line.slice(indent.length) : line)).join('\n');
+      if (tag === 'yaml') visit(yamlLib.load(body), file);
+      else body.split('\n').filter((line) => line.trim()).forEach((line) => visit(JSON.parse(line), file));
+    }
+  }
+  assert.ok(checks >= 9, `expected at least 9 check objects in the examples, saw ${checks}; is the scan still reading them?`);
 });
