@@ -63,7 +63,7 @@ The split is whether the stopping condition clears by itself (a stale input, a r
 
 **Expected:** Each non-event has exactly one class, and the class's required fields are known before the record is written.
 
-**On failure:** If you cannot tell whether the condition clears by itself, write `refused`: a refusal that later clears costs one recheck, while a deferral that never clears waits on a trigger that never fires. If it fits no class, it is not a non-event; the action happened, and its record belongs to `verify-agent-output`.
+**On failure:** If you cannot tell whether the condition clears by itself, write `deferred` and name the `rule_that_fired`: its owner's recheck finds out, and if the gate turns out to need a changed rule, the recheck records `refused` (Step 5). If it fits no class, it is not a non-event; the action happened, and its record belongs to `verify-agent-output`.
 
 ### Step 2: Write the Disposition Record
 
