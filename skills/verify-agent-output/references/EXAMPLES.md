@@ -75,6 +75,7 @@ The write and the first read:
 ```yaml
 completion_receipt:
   intended_effect: "post the 09:00 status update to the on-call channel"
+  effect: write
   next_actor: "on-call engineer reading the channel"
   observer_surface: "GET /channels/oncall/history (the client's read path)"
   witness_failure_domain:
@@ -124,6 +125,7 @@ An agent pays a supplier invoice through a payment provider's API. Money movemen
 ```yaml
 completion_receipt:
   intended_effect: "pay invoice INV-0042, 1,250.00 EUR, to supplier S-17"
+  effect: write
   next_actor: "accounts payable, reconciling the bank statement"
   observer_surface: "bank statement export (camt.053), next business-day file"
   witness_failure_domain:

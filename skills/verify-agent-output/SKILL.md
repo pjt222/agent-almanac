@@ -172,16 +172,17 @@ check:
   evidence: null         # the value or line the outcome rests on
 ```
 
-What counts is where the evidence comes from, not who reads it: `verified`, `failed`, `unresolvable`, and `absent` rest on a source outside the actor's own account (the destination read back, a gate's log, a scheduler ledger), and what the actor reports about itself (its own log, memory, or summary) is `not_checked`. A `verified` needs something seen, so a confirmed absence is `absent`, never `verified`; for a removal, the destination's direct answer that this id is gone (a 404 or 410 on that id, a revocation entry) is that positive evidence. Never fold `absent` or `not_checked` into `failed` or `verified`: finding nothing contradicts nothing, and an unchecked claim has not passed.
+What counts is where the evidence comes from, not who reads it: `verified`, `failed`, `unresolvable`, and `absent` rest on a source outside the actor's own account (the destination read back, a gate's log, a scheduler ledger), and what the actor reports about itself (its own log, memory, or summary) is `not_checked`. A `verified` needs something seen, so a confirmed absence is `absent`, never `verified`; for a removal, the destination's direct answer that this id is gone is that positive evidence: a 410 or a revocation entry, or a 404 from a read path that answers 404 only for missing ids, never for refused access. Never fold `absent` or `not_checked` into `failed` or `verified`: finding nothing contradicts nothing, and an unchecked claim has not passed.
 <!-- outcome-vocabulary:end -->
 
 `claim_level` rises to a rung only on a `verified` read of that rung, and the receipt is done when it equals `target_level`. Until then the receipt is in the state `written_pending_observer_visibility`: the check reads `not_checked` or `absent`, and the receipt carries a deadline (`expires_at`) and an `expiry_action`: `observe` again, `draft` a correction, `ask` a human, or `abort`, never a blind re-write.
 
-On a receipt, each outcome has one handling. `absent` inside the window is pending: a 404 on the written id, or a lagging replica that still shows the prior state, is `absent`, not `failed` (except for a removal, as above). `failed` is a state lag cannot explain (wrong content, wrong destination, the prior state after `expires_at`): stop and report it (Step 6). `unresolvable` means the read could not be made at all (a malformed id, a surface that errors or refuses access): report it as the meta-failure of Step 6, not as pending. A receipt still `absent` or `not_checked` at `expires_at` runs its `expiry_action`, and the report says which of the two it was.
+On a receipt, each outcome has one handling. `absent` inside the window is pending: a 404 on the written id, or a lagging replica that still shows the prior state, is `absent`, not `failed`, unless the receipt's `effect` is `removal` (the rule above). `failed` is a state lag cannot explain (wrong content, wrong destination, the prior state after `expires_at`): stop and report it (Step 6). `unresolvable` means the read could not be made at all (a malformed id, a surface that errors or refuses access): report it as the meta-failure of Step 6, not as pending. A receipt still `absent` or `not_checked` at `expires_at` runs its `expiry_action`, and the report says which of the two it was.
 
 ```yaml
 completion_receipt:
   intended_effect: "publish comment on post 4711"
+  effect: write                    # write | removal
   next_actor: "human reader of the thread"
   observer_surface: "GET /posts/4711/comments (public read path)"
   witness_failure_domain:
