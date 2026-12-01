@@ -11,7 +11,8 @@
 //      and the fence's `check` object has exactly the four fields the records use.
 //   3. USE: every `outcome` value written anywhere in either skill's SKILL.md or
 //      references/EXAMPLES.md (inline code in prose, yaml, json, jsonl or Python) is one of the
-//      five, read to the end of its value; and every `check` object in those files has exactly
+//      five, read to the end of its value (a YAML value ends at a comma, a closing brace or a
+//      comment, so text after one of those is not read); and every `check` object in those files has exactly
 //      the four fields, with as many parsed check objects as `check` keys in the text, so a
 //      check moved into a fence the test cannot parse is reported rather than skipped.
 import { test } from 'node:test';
