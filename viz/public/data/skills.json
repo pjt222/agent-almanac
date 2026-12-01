@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated": "2026-12-01T18:40:52.721Z",
+    "generated": "2026-12-01T21:55:55.274Z",
     "totalSkills": 376,
     "totalAgents": 76,
     "totalTeams": 22,
@@ -3367,7 +3367,12 @@
         "conduct-post-mortem"
       ],
       "path": "record-negative-evidence/SKILL.md",
-      "locales": []
+      "locales": [
+        "de",
+        "zh-CN",
+        "ja",
+        "es"
+      ]
     },
     {
       "id": "write-continue-here",
