@@ -2,7 +2,7 @@
 
 [![npm version](https://img.shields.io/npm/v/agent-almanac.svg)](https://www.npmjs.com/package/agent-almanac)
 
-Universal skill/agent/team installer through 14 adapters, and through the universal adapter's `.agents/skills/` any other tool that reads that folder. Detects which AI tools are present in a project and installs content into the correct paths using pluggable adapters.
+Universal skill/agent/team installer through 15 adapters, and through the universal adapter's `.agents/skills/` any other tool that reads that folder. Detects which AI tools are present in a project and installs content into the correct paths using pluggable adapters.
 
 ## Supported Frameworks
 
@@ -21,6 +21,7 @@ Universal skill/agent/team installer through 14 adapters, and through the univer
 | GitHub Copilot | `copilot.js` | `.github/skills/<id>/` (project only) |
 | Gemini CLI | `gemini.js` | `.gemini/skills/<id>/` (project only) |
 | pi | `pi.js` | skills: `.pi/skills/<id>/` (project), `<agent-dir>/skills/<id>/` (global); agents: `<agent-dir>/agents/<id>.md` (global only, generated; pi reads it only through its example subagent extension, or a compatible one). `<agent-dir>` is `$PI_CODING_AGENT_DIR`, else `~/.pi/agent`. See [pi](#pi-pidev) |
+| Antigravity CLI | `antigravity.js` | skills: `.agents/skills/<id>/` (project), `~/.gemini/config/skills/<id>/` (global); agents: `~/.gemini/config/agents/<id>.md` (global only, generated with YAML-list Antigravity tools and Claude `model:` tiers omitted); only with `--framework antigravity`. See [Antigravity CLI](#antigravity-cli-agy) |
 | Aider | `aider.js` | a section appended to `CONVENTIONS.md` (project only); its skills also come from Universal |
 
 A skill or agent path above is a link by default, relative in the project and absolute under the home directory. With `--from-package copy` it is a marked copy instead. Generated files and appended sections are never links; a generated file carries the same hidden sidecar marker as a copied file (see Generated files below). An adapter that is project-only or global-only ignores `--scope`.
@@ -44,6 +45,18 @@ What this means when installing:
   `uninstall` and `install --force` remove or replace a generated file only while it is unedited. They never touch a link or your own file at that path. Re-running `install` keeps an agent already generated, even when its source has changed since; the same install with `--force` regenerates an unedited one from the current source.
 
 Project-scope skills load only in a project pi trusts. pi asks before it loads a project's resources (pi's `docs/security.md`). Measured with links and with `--from-package copy` copies: [tests/results/2026-10-22-pi-skill-discovery/RESULT.md](../tests/results/2026-10-22-pi-skill-discovery/RESULT.md).
+
+### Antigravity CLI (`agy`)
+
+Antigravity CLI reads workspace skills from `.agents/skills/` (shared with `universal`) and global customizations under `~/.gemini/config/` (and `~/.agents/skills/` since `agy 1.5.16`, with `~/.gemini` taking precedence on name collisions).
+
+- **Explicit selection.** `antigravity` is not auto-detected by `detectFrameworks()` because its project skills share `.agents/skills/` with `universal`, which is always detected; use `-f antigravity` for Antigravity-specific global skills (`~/.gemini/config/skills/`) and generated global agents (`~/.gemini/config/agents/`). Pass `-f antigravity` to `uninstall` and `scatter` too: plain `scatter` without `-f antigravity` removes project skills via `universal` and clears campfire state while leaving `~/.gemini/config/agents/<id>.md` behind.
+- **Agents.** `install --agent <id> -f antigravity` generates `~/.gemini/config/agents/<id>.md` (global only) with a sidecar marker:
+  - Claude Code tool names map to Antigravity built-ins as a YAML sequence (`Read`→`read_file`, `Write`→`write_file`, `Edit`→`edit_file`, `Bash`→`run_command`, `WebSearch`→`search_web`); unmapped tools are dropped and named, and an agent with no mapped tools is skipped.
+  - Claude model tiers (`haiku`, `sonnet`, `opus`) are omitted so the agent inherits the session's model; valid Antigravity tiers (`inherit`, `flash_lite`, `flash`, `pro`) are preserved.
+  - `uninstall` and `install --force` remove or replace a generated agent only while unedited, and never touch a symlink or user-authored file at that path.
+
+Measured with `agy 1.5.20` (`76/76` generated agents listed by `agy agent` and passing `agy plugin validate --strict`): [tests/results/2026-11-30-antigravity-discovery/RESULT.md](../tests/results/2026-11-30-antigravity-discovery/RESULT.md).
 
 ## Usage
 
@@ -292,7 +305,7 @@ flowchart TB
   subgraph Installer ["Install Machinery"]
     installAll["installAll()"]
     uninstallAll["uninstallAll()"]
-    adapters["Framework Adapters<br/>12 targets"]
+    adapters["Framework Adapters<br/>15 adapters"]
   end
 
   subgraph Viz ["Visualization (viz/js/campfire.js)"]
@@ -394,7 +407,7 @@ cli/
     claude-code.js     # Claude Code adapter (full support)
     codex.js           # Codex adapter
     cursor.js          # Cursor adapter
-    ...                # 12 framework adapters total
+    ...                # 15 adapters total
   test/
     cli.test.js        # CLI integration tests
 ```

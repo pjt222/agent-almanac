@@ -16,6 +16,7 @@ import { GeminiAdapter } from './gemini.js';
 import { AiderAdapter } from './aider.js';
 import { AiEdgeAdapter } from './ai-edge.js';
 import { PiAdapter } from './pi.js';
+import { AntigravityAdapter } from './antigravity.js';
 
 /** All registered adapters, keyed by id. */
 const ADAPTERS = new Map();
@@ -37,6 +38,7 @@ register(HermesAdapter);
 register(VibeAdapter);
 register(CodexAdapter);
 register(PiAdapter);
+register(AntigravityAdapter);
 
 // Edge LLM adapters (distilled content for small context windows)
 register(AiEdgeAdapter);

@@ -359,3 +359,10 @@ generators_without_committed_output:
       stages and diffs it with `git diff --cached` before pushing. `--check --against <dir>` is
       the manual regenerate-and-diff over such a clone; it is not wired into any workflow.
       Output is deterministic, so that diff needs no content exclusions.
+  - id: antigravity-plugin
+    command: node scripts/build-antigravity-plugin.js
+    reason: >-
+      Emits a clean, self-contained Antigravity CLI (`agy`) plugin bundle into `--out <dir>`
+      (never committed to this repository) so `agy plugin install` never copies `viz/`, `tests/`,
+      `i18n/`, or `_template` scaffolding and every agent carries Antigravity-valid frontmatter
+      (#1127). Gated by `npm run check:antigravity-plugin` in validate-skills.yml (required).
