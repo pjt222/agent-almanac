@@ -173,12 +173,12 @@ output_rows=$(wc -l < output/data.csv)
 
 When the deliverable is a change in another system, there is no file to hash, and a successful tool response proves only that the request was accepted. Treat every external action as two phases: the write, and an independent read of the resulting state through the surface the next actor will use.
 
-1. Before the write, name the next actor, the surface it reads, and the failure domain the read must be independent from (writer path, read path, shared dependencies).
+1. Before the write, choose the rung the effect needs (`target_level`, by its trust boundary in Step 5), and name the next actor, the surface that rung is read through, and the failure domain the read must be independent from (writer path, read path, shared dependencies).
 2. Write, and keep the write receipt and an `intent_hash` of the payload sent.
 3. Read the destination back through that surface and hash what it holds, normalized to the destination's schema (`canonical_hash`). Compare canonical fields with the intent.
-4. Record the rung the effect needs as `claim_level`, and what the read found as the `check`.
+4. Record the highest rung the evidence has reached as `claim_level`, and what the latest read found as the `check`.
 
-| `claim_level` | Means | Supported only by |
+| Rung | Means | Reached only by |
 |---|---|---|
 | `accepted` | The transport returned success | The write receipt |
 | `visible` | The object and its canonical fields exist at the destination | An independent read through a named observer surface |
@@ -206,7 +206,7 @@ check:
 Only an observer other than the actor records `verified`, `failed`, `unresolvable`, or `absent`; whatever the actor writes about itself is `not_checked`. A `verified` needs something seen: a confirmed absence is `absent`, never `verified`. Never fold `absent` or `not_checked` into `failed` or `verified`: finding nothing contradicts nothing, and an unchecked claim has not passed.
 <!-- outcome-vocabulary:end -->
 
-A rung above `accepted` stands only on a `verified` check. Until then the receipt is in the state `written_pending_observer_visibility`: the check reads `not_checked` or `absent`, and the receipt carries a deadline (`expires_at`) and an `expiry_action`: `observe` again, `draft` a correction, `ask` a human, or `abort`, never a blind re-write.
+`claim_level` rises to a rung only on a `verified` read of that rung, and the receipt is done when it equals `target_level`. Until then the receipt is in the state `written_pending_observer_visibility`: the check reads `not_checked` or `absent`, and the receipt carries a deadline (`expires_at`) and an `expiry_action`: `observe` again, `draft` a correction, `ask` a human, or `abort`, never a blind re-write.
 
 ```yaml
 completion_receipt:
@@ -220,7 +220,8 @@ completion_receipt:
   write_receipt: {id: "c-123", returned_at: "2026-08-18T12:19:41Z"}
   intent_hash: "sha256:..."
   canonical_hash: "sha256:..."
-  claim_level: visible             # accepted | visible | usable_by_actor
+  target_level: visible            # accepted | visible | usable_by_actor
+  claim_level: visible             # the rung reached so far
   check:
     outcome: verified
     checked_by: "orchestrator"
@@ -234,7 +235,7 @@ completion_receipt:
 
 **Retry discipline.** Retry the observation freely inside the window. Retry the write only with fresh authorization or an idempotency proof. When `expires_at` passes on `absent`, report a visibility failure (Step 6) instead of re-sending. Worked examples: [references/EXAMPLES.md](references/EXAMPLES.md).
 
-**Expected:** Every external side effect has a receipt naming its next actor, observer surface, and failure domain, with `claim_level` and `check` recorded separately.
+**Expected:** Every external side effect has a receipt naming its next actor, observer surface, and failure domain, with `target_level`, `claim_level`, and `check` recorded separately.
 
 **On failure:** If no independent read path exists, the effect cannot rise above `accepted`: report `claim_level: accepted` with `outcome: not_checked`, never "done", and name the missing surface in the structured disagreement (Step 6).
 

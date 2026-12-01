@@ -49,7 +49,8 @@ completion_receipt:
   write_receipt: {id: "msg-5521", returned_at: "2026-08-18T09:00:02Z"}
   intent_hash: "sha256:3f1c..."
   canonical_hash: null
-  claim_level: usable_by_actor     # accepted | visible | usable_by_actor
+  target_level: usable_by_actor    # accepted | visible | usable_by_actor
+  claim_level: accepted            # the rung reached so far
   check:
     outcome: absent
     checked_by: "orchestrator"
@@ -97,6 +98,7 @@ completion_receipt:
   write_receipt: {id: "po-7781", returned_at: "2026-08-18T10:12:40Z"}
   intent_hash: "sha256:9ab0..."
   canonical_hash: "sha256:9ab0..."
+  target_level: usable_by_actor
   claim_level: usable_by_actor
   check:
     outcome: verified
