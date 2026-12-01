@@ -49,15 +49,15 @@ Sort every non-event into one of three classes before writing anything. The clas
 
 | `class` | Means | Required fields | Next action |
 |---|---|---|---|
-| `deferred` | Evaluated; conditions not met; will be revisited | `owner`, `recheck_trigger`, `last_safe_observation`, `expiry` | The owner rechecks when the trigger fires, before `expiry` |
-| `refused` | Evaluated; a gate fired | `capability`, `caller`, `rule_that_fired` | None by the actor; a changed rule or a fresh authorization reopens it |
+| `deferred` | Evaluated; a condition is not met but is expected to clear by itself | `owner`, `recheck_trigger`, `last_safe_observation`, `expiry` | The owner rechecks when the trigger fires, before `expiry` |
+| `refused` | Evaluated; a gate fired that only a changed rule or a fresh authorization reopens | `capability`, `caller`, `rule_that_fired` | None by the actor; a changed rule or a fresh authorization reopens it |
 | `never_observed` | Expected work produced neither an action nor a record | `expected_intent_source`, `window` | Find out why the actor never saw it; the gap fails closed |
 
-A refusal needs the rule that fired because without it a deliberate refusal cannot be told apart from a timeout. A deferral needs an owner because a recheck trigger nobody owns becomes a ritual timestamp. A `never_observed` record cannot be written by the actor at all, since an agent cannot report what it never noticed; Step 4 produces it.
+The split is whether the stopping condition clears by itself (a stale input, a rate window, a dependency still starting): then `deferred`, even when a gate named it. Both classes may name `rule_that_fired`; a refusal must, because without it a deliberate refusal cannot be told apart from a timeout. A deferral needs an owner because a recheck trigger nobody owns becomes a ritual timestamp. A `never_observed` record cannot be written by the actor at all, since an agent cannot report what it never noticed; Step 4 produces it.
 
 **Expected:** Each non-event has exactly one class, and the class's required fields are known before the record is written.
 
-**On failure:** If a non-event fits two classes (a gate fired, and the action will be revisited), write it as `refused` with the rule that fired and add `owner` and `recheck_trigger`: a refusal that will be revisited still needs its rule. If it fits none, it is not a non-event; the action happened, and its record belongs to `verify-agent-output`.
+**On failure:** If you cannot tell whether the condition clears by itself, write `refused`: a refusal that later clears costs one recheck, while a deferral that never clears waits on a trigger that never fires. If it fits no class, it is not a non-event; the action happened, and its record belongs to `verify-agent-output`.
 
 ### Step 2: Write the Disposition Record
 
