@@ -84,7 +84,7 @@ completion_receipt:
   write_receipt: {id: "msg-5521", returned_at: "2026-08-18T09:00:02Z"}
   intent_hash: "sha256:3f1c..."
   canonical_hash: null
-  target_level: usable_by_actor    # accepted | visible | usable_by_actor
+  target_level: usable_by_actor    # visible | usable_by_actor
   claim_level: accepted            # the rung reached so far
   check:
     outcome: absent

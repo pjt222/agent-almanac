@@ -142,7 +142,7 @@ Commands for each category are in [references/EXAMPLES.md](references/EXAMPLES.m
 
 When the deliverable is a change in another system, there is no file to hash, and a successful tool response proves only that the request was accepted. Treat every external action as two phases: the write, and an independent read of the resulting state through the surface the next actor will use.
 
-1. Before the write, choose the rung the effect needs (`target_level`, by its trust boundary in Step 5), and name the next actor, the surface that rung is read through, and the failure domain the read must be independent from (writer path, read path, shared dependencies).
+1. Before the write, choose the rung the effect needs (`target_level`: `visible` or `usable_by_actor`, never `accepted`, by its trust boundary in Step 5), and name the next actor, the surface that rung is read through, and the failure domain the read must be independent from (writer path, read path, shared dependencies).
 2. Write, and keep the write receipt and an `intent_hash`: a hash of the canonical fields you meant to write, normalized to the destination's schema.
 3. Read the destination back through that surface and hash the same fields as they now stand, normalized the same way (`canonical_hash`). Equal hashes mean the destination holds what was intended.
 4. Record the highest rung the evidence has reached as `claim_level`, and what the latest read found as the `check`.
@@ -191,7 +191,7 @@ completion_receipt:
   write_receipt: {id: "c-123", returned_at: "2026-08-18T12:19:41Z"}
   intent_hash: "sha256:..."
   canonical_hash: "sha256:..."
-  target_level: visible            # accepted | visible | usable_by_actor
+  target_level: visible            # visible | usable_by_actor
   claim_level: visible             # the rung reached so far
   check:
     outcome: verified
