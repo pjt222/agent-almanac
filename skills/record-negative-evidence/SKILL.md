@@ -206,9 +206,6 @@ A full morning of a heartbeat loop (a deferral, a refusal, a never-observed run 
 
 - **Completion-only dashboards**: A dashboard that counts only what was done punishes recording what was not, so skips go unlogged. Show dispositions beside completions, or the incentive works against this skill.
 - **Self-testimony read as evidence**: A disposition written by the agent that skipped is that agent's own account. Keep it at `not_checked` until a second observer checks it, however reliable the agent usually is.
-- **A recheck trigger without an owner**: An unowned trigger becomes a timestamp nobody acts on. Every `deferred` record names who rechecks.
-- **Rechecking a stale world**: A recheck that reads the same inputs as the original decision replays the old "no". Record `last_safe_observation`, and recheck only when something newer exists.
-- **Rewriting the record on recheck**: Updating the original in place erases why the refusal was safe when it was made. Append instead.
 - **Reading an empty expected-intent source as "nothing expected"**: A ledger that failed to load lists no work, and a diff against it finds no gaps. Treat an empty or unreadable source as an unobserved window and fail closed.
 - **Folding absence into failure**: An observer that found no trace has not found a contradiction. Record `absent`, not `failed`, and escalate by tier.
 - **Counting outcomes without the class**: `absent` on a deferral means "unconfirmed"; on a `never_observed` record it means "confirmed miss". A dashboard or alert that groups by `outcome` alone mixes the two; group by `class` and `outcome` together.
