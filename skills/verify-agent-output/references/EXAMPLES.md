@@ -144,4 +144,4 @@ completion_receipt:
   expiry_action: ask
 ```
 
-The `canonical_hash` here is computed over the canonical fields (amount, currency, creditor, reference) as they appear in the statement line, normalized the same way as the intent, so equal hashes mean the bank booked what was sent. Hashing the payload the agent sent a second time, and calling that the destination hash, would prove only that the agent's own copy had not changed.
+Both hashes cover the canonical fields (amount, currency, creditor, reference), normalized the same way: `intent_hash` from the payout request, `canonical_hash` from the statement line. Equal hashes mean the bank booked what was sent. Hashing the payload the agent sent a second time, and calling that the destination hash, would prove only that the agent's own copy had not changed.

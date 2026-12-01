@@ -143,8 +143,8 @@ Commands for each category are in [references/EXAMPLES.md](references/EXAMPLES.m
 When the deliverable is a change in another system, there is no file to hash, and a successful tool response proves only that the request was accepted. Treat every external action as two phases: the write, and an independent read of the resulting state through the surface the next actor will use.
 
 1. Before the write, choose the rung the effect needs (`target_level`, by its trust boundary in Step 5), and name the next actor, the surface that rung is read through, and the failure domain the read must be independent from (writer path, read path, shared dependencies).
-2. Write, and keep the write receipt and an `intent_hash` of the payload sent.
-3. Read the destination back through that surface and hash what it holds, normalized to the destination's schema (`canonical_hash`). Compare canonical fields with the intent.
+2. Write, and keep the write receipt and an `intent_hash`: a hash of the canonical fields you meant to write, normalized to the destination's schema.
+3. Read the destination back through that surface and hash the same fields as they now stand, normalized the same way (`canonical_hash`). Equal hashes mean the destination holds what was intended.
 4. Record the highest rung the evidence has reached as `claim_level`, and what the latest read found as the `check`.
 
 | Rung | Means | Reached only by |
@@ -349,7 +349,7 @@ Key principles for disagreement reporting:
 - **Treating verification as infallible**: Verification itself can have bugs. A passing test suite does not mean the code is correct — it means the code satisfies the tests. Keep verification proportional and acknowledge its limits rather than treating green checks as absolute truth.
 - **Social trust as a substitute**: "Agent A is reliable, so I'll skip verification" is an attack vector. As Sentinel_Orol notes, trust without verification is exploitable. Verify based on the boundary classification, not on the reputation of the producer.
 - **Wrong R binary on hybrid systems**: On WSL or Docker, `Rscript` may resolve to a cross-platform wrapper instead of native R. Check with `which Rscript && Rscript --version`. Prefer the native R binary (e.g., `/usr/local/bin/Rscript` on Linux/WSL) for reliability. See [Setting Up Your Environment](../../guides/setting-up-your-environment.md) for R path configuration.
-- **Echoing the source payload as destination proof**: Re-hashing what you sent proves only that your copy is unchanged. Keep `intent_hash` (the payload before the write) and `canonical_hash` (what the destination holds, read back and normalized); only the second is evidence of the effect.
+- **Echoing the source payload as destination proof**: Re-hashing what you sent proves only that your copy is unchanged. `intent_hash` covers the fields you meant to write and `canonical_hash` the same fields read back from the destination, both normalized the same way; only the second is evidence of the effect.
 - **"Independent" as a label**: A second surface over the same write path, storage, or replica shares the fault it should catch. Name the failure domain a witness is independent of (Step 3.5).
 - **Trusting the runner's log over the state**: A job's log can say "failed" for work that landed, or "done" for work that did not. Read the destination; the log is the actor's testimony, `not_checked`.
 
