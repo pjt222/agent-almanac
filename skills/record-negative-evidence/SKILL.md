@@ -71,7 +71,7 @@ disposition:
   preconditions_observed:          # the values the decision read
     digest_age_sec: 41200
   authority_available: ["chat:post"]
-  constraint_invoked: "digest older than DIGEST_MAX_AGE_SEC (36000)"
+  constraint_invoked: "digest older than STALE_AFTER_SEC (36000)"
   rule_that_fired: "freshness_guard"
   owner: "heartbeat-operator"
   recheck_trigger: "next digest refresh"

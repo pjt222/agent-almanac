@@ -6,7 +6,7 @@ Every id, channel, and timestamp below is invented. The shape is a real one: a s
 
 A heartbeat agent runs every 15 minutes from cron. Each run considers the one post its configuration schedules for that slot. Two gates guard posting:
 
-- `freshness_guard` defers the post while the digest is older than `DIGEST_MAX_AGE_SEC` (36000 seconds); the next digest refresh is the recheck trigger.
+- `freshness_guard` defers the post while the digest is older than `STALE_AFTER_SEC` (36000 seconds); the next digest refresh is the recheck trigger.
 - `channel_allowlist` refuses a post to any channel outside the agent's allowlist; only a changed allowlist reopens it. The gateway that enforces it logs every refusal on its own side.
 
 Cron appends a line to a scheduler ledger before it starts the agent. That ledger is the expected-intent source: it is written by something other than the agent, before the agent can decide anything.
