@@ -177,6 +177,8 @@ What counts is where the evidence comes from, not who reads it: `verified`, `fai
 
 `claim_level` rises to a rung only on a `verified` read of that rung, and the receipt is done when it equals `target_level`. Until then the receipt is in the state `written_pending_observer_visibility`: the check reads `not_checked` or `absent`, and the receipt carries a deadline (`expires_at`) and an `expiry_action`: `observe` again, `draft` a correction, `ask` a human, or `abort`, never a blind re-write.
 
+On a receipt, each outcome has one handling. `absent` inside the window is pending: a 404 on the written id, or a lagging replica that still shows the prior state, is `absent`, not `failed` (except for a removal, as above). `failed` is a state lag cannot explain (wrong content, wrong destination, the prior state after `expires_at`): stop and report it (Step 6). `unresolvable` means the read could not be made at all (a malformed id, a surface that errors or refuses access): report it as the meta-failure of Step 6, not as pending. A receipt still `absent` or `not_checked` at `expires_at` runs its `expiry_action`, and the report says which of the two it was.
+
 ```yaml
 completion_receipt:
   intended_effect: "publish comment on post 4711"
@@ -202,7 +204,7 @@ completion_receipt:
 
 **Witness independence.** A read is independent only of the failure domain you named. Use a witness outside the platform when a fault shared across its own surfaces could fake completion of a money movement, an irreversible deletion, an identity or access change, or a public commitment. The test: if the platform lied consistently across its own surfaces, could you still retry or undo safely?
 
-**Retry discipline.** Retry the observation freely inside the window. Retry the write only with fresh authorization or an idempotency proof. When `expires_at` passes on `absent`, report a visibility failure (Step 6) instead of re-sending. Worked examples: [references/EXAMPLES.md](references/EXAMPLES.md).
+**Retry discipline.** Retry the observation freely inside the window. Retry the write only with fresh authorization or an idempotency proof. When `expires_at` passes, run the `expiry_action` instead of re-sending. Worked examples: [references/EXAMPLES.md](references/EXAMPLES.md).
 
 **Expected:** Every external side effect has a receipt naming its next actor, observer surface, and failure domain, with `target_level`, `claim_level`, and `check` recorded separately.
 
