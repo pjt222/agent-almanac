@@ -270,7 +270,7 @@ Apply verification proportionally:
 
 - **Cross-agent handoffs**: Full validation against expected outcome specification (Step 3)
 - **External-facing outputs**: Full validation plus fidelity checks if summarized (Steps 3-4)
-- **External side effects** (Step 3.5): if reversible, target `visible` and read back the id and one critical field; if irreversible, target `usable_by_actor` and read back the destination, content hash, actor-visible state, and timestamp, through an outside witness
+- **External side effects** (Step 3.5): if reversible, target at least `visible` and read back the id and one critical field; if irreversible, target `usable_by_actor` and read back the destination, content hash, actor-visible state, and timestamp, through an outside witness
 - **Internal intermediates**: Record checksums only (Step 2) — verify on demand if downstream fails
 - **Idempotent operations**: Verify on first execution, trust on repeat
 
