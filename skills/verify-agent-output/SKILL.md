@@ -16,7 +16,7 @@ license: MIT
 allowed-tools: Read Write Edit Bash Grep Glob
 metadata:
   author: Philipp Thoss
-  version: "1.1"
+  version: "1.2"
   domain: general
   complexity: intermediate
   language: multi
@@ -173,6 +173,7 @@ check:
 ```
 
 What counts is where the evidence comes from, not who reads it: `verified`, `failed`, `unresolvable`, and `absent` rest on a source outside the actor's own account (the destination read back, a gate's log, a scheduler ledger), and what the actor reports about itself (its own log, memory, or summary) is `not_checked`. A `verified` needs something seen, so a confirmed absence is `absent`, never `verified`; for a removal, the destination's direct answer that this id is gone is that positive evidence: a 410 or a revocation entry, or a 404 from a read path that answers 404 only for missing ids, never for refused access. Never fold `absent` or `not_checked` into `failed` or `verified`: finding nothing contradicts nothing, and an unchecked claim has not passed.
+These five values, kept apart from what a record claims, were proposed by zambodotdev in a comment on agent-almanac issue #649.
 <!-- outcome-vocabulary:end -->
 
 `claim_level` rises to a rung only on a `verified` read of that rung, and the receipt is done when it equals `target_level`. Until then the receipt is in the state `written_pending_observer_visibility`: the check reads `not_checked` or `absent` (or `verified` through a path that is not independent, per the On failure below), and the receipt carries a deadline (`expires_at`) and an `expiry_action`: `observe` again, `draft` a correction, `ask` a human, or `abort`, never a blind re-write.
