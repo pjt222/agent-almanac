@@ -111,6 +111,8 @@ A record written by the agent that skipped is self-testimony: it may well be acc
    check: {outcome: verified, checked_by: "chat-gateway", at: "2026-08-18T07:30:04Z", evidence: "refusal log entry 07:30:02Z"}
    ```
 
+   A disposition's outcome is that of its latest appended check, or its own `check` while none has been appended.
+
 3. Bound the claim to the observer's channel: "no matching request on channel C between T1 and T2", never "the action never happened".
 
 <!-- outcome-vocabulary:begin - byte-identical in verify-agent-output and record-negative-evidence, pinned by scripts/test/outcome-vocabulary.test.js -->
