@@ -27,6 +27,41 @@ end_time=$(date +%s)
 echo "duration_seconds: $((end_time - start_time))" > evidence/timing.txt
 ```
 
+## Validation Commands
+
+Validation checks by category, for Step 3:
+
+```bash
+# Existence
+for file in output/report.html output/data.csv; do
+  test -f "$file" && echo "PASS: $file exists" || echo "FAIL: $file missing"
+done
+
+# Shape (CSV column check)
+head -1 output/data.csv | tr ',' '\n' | sort > /tmp/actual_cols.txt
+echo -e "grade\nid\nname\nscore" > /tmp/expected_cols.txt
+diff /tmp/expected_cols.txt /tmp/actual_cols.txt && echo "PASS: columns match" || echo "FAIL: column mismatch"
+
+# Row count
+actual_rows=$(wc -l < output/data.csv)
+[ "$actual_rows" -ge 101 ] && echo "PASS: $actual_rows rows (>= 100 + header)" || echo "FAIL: only $actual_rows rows"
+
+# Content range check (R)
+Rscript -e '
+  d <- read.csv("output/data.csv")
+  stopifnot(all(d$score >= 0 & d$score <= 100))
+  cat("PASS: all scores in [0, 100]\n")
+'
+
+# Behavior
+Rscript -e "testthat::test_dir('tests')" && echo "PASS: tests pass" || echo "FAIL: tests fail"
+
+# Consistency (row count preserved)
+input_rows=$(wc -l < input/raw.csv)
+output_rows=$(wc -l < output/data.csv)
+[ "$input_rows" -eq "$output_rows" ] && echo "PASS: row count preserved" || echo "FAIL: $input_rows -> $output_rows"
+```
+
 ## Completion Receipts
 
 The two cases below go with Step 3.5.
