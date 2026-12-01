@@ -51,7 +51,7 @@ Sort every non-event into one of three classes before writing anything. The clas
 |---|---|---|---|
 | `deferred` | Evaluated; a condition is not met but is expected to clear by itself | `owner`, `recheck_trigger`, `last_safe_observation`, `expiry` | The owner rechecks when the trigger fires, before `expiry` |
 | `refused` | Evaluated; a gate fired that only a changed rule or a fresh authorization reopens | `capability`, `caller`, `rule_that_fired` | None by the actor; a changed rule or a fresh authorization reopens it |
-| `never_observed` | Expected work produced neither an action nor a record | `expected_intent_source`, `window` | Find out why the actor never saw it; the gap fails closed |
+| `never_observed` | Expected work produced neither an action nor a record | `expected_intent_source`, `window`, `owner` | Find out why the actor never saw it; the gap fails closed |
 
 The split is whether the stopping condition clears by itself (a stale input, a rate window, a dependency still starting): then `deferred`, even when a gate named it. Both classes may name `rule_that_fired`; a refusal must, because without it a deliberate refusal cannot be told apart from a timeout. A deferral needs an owner because a recheck trigger nobody owns becomes a ritual timestamp. A `never_observed` record cannot be written by the actor at all, since an agent cannot report what it never noticed; Step 4 produces it.
 
@@ -97,7 +97,7 @@ disposition:
 
 A record written by the agent that skipped is self-testimony: it may well be accurate, but it is an alibi until evidence from outside its own account checks it. Treat it as an index into the evidence, not as the evidence.
 
-1. Pair the actor's record with an observation the actor did not write: an admission-layer snapshot of what was offered, and a channel-level observation that no matching request was emitted before `expiry`.
+1. Pair the actor's record with an observation the actor did not write: an admission-layer snapshot of what was offered, and a channel-level observation that no matching request was emitted in a named window (up to `expiry` where the record has one).
 2. Append that observation as a check record pointing at the disposition, with one of the outcomes below. The disposition itself is never edited:
 
    ```yaml
@@ -156,7 +156,7 @@ echo "never_observed: $(wc -l < never_observed.ids) of $(wc -l < "${work_dir:?}/
 rm -rf "${work_dir:?}"
 ```
 
-For each id in `never_observed.ids`, the comparing job writes a `never_observed` record with itself as `observer` and as `checked_by`, `outcome: absent`, and the two lookups as `evidence`: the source listed the id for the window, and no receipt or disposition carries it. Here `absent` is the finding, and it fails closed: alert the record's owner now rather than waiting for a deadline. If the action turns up late, the recheck that finds it records `failed` (Step 5). A missing heartbeat is the same case for the whole loop: alert, and never read silence as "nothing to do".
+For each id in `never_observed.ids`, the comparing job writes a `never_observed` record with itself as `observer` and as `checked_by`, `outcome: absent`, and the two lookups as `evidence`: the source listed the id for the window, and no receipt or disposition carries it. Here `absent` is the finding, and it fails closed: alert the record's owner now rather than waiting for a deadline. If the action turns up late, append a check record (Step 3's shape) with `outcome: failed`; the `never_observed` record itself stays as it was. A missing heartbeat is the same case for the whole loop: alert, and never read silence as "nothing to do".
 
 **Expected:** Every item the expected-intent source lists for the window has an action receipt or a disposition record; the rest are written as `never_observed`. An empty or unreadable source stops the run instead of reporting zero gaps.
 
@@ -188,9 +188,9 @@ Most skips are cheap, and witnessing each one independently would cost more than
 | Tier | Typical skipped action | Record | Check |
 |---|---|---|---|
 | Low | Reversible, sub-cent, internal (a cache warm-up, a repeated read) | One append-only line, written by the actor | `not_checked` is acceptable |
-| Consequential | Money, deletion, access, a public commitment, an obligation to a person | The full disposition record | An observer other than the actor checks it before `expiry` |
+| Consequential | Money, deletion, access, a public commitment, an obligation to a person | The full disposition record | An appended check on evidence outside the actor, before `expiry` where the record has one |
 
-A `never_observed` record is written by an independent observer by construction, so it always carries a check.
+A `never_observed` record is written by an independent observer by construction, so it always carries a check. On a consequential record, a check that stays `absent` or `not_checked` when its window closes goes to the record's `owner`, or for a refusal to the owner of the gate; on a low-tier record it stays in the log.
 
 **Expected:** Each non-event has a record proportional to its tier: a low-tier skip costs one line, and a consequential one carries an independent check.
 

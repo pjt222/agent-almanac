@@ -78,6 +78,7 @@ for run in expected_runs:
         "candidate_action": "post digest to ops channel",
         "expected_intent_source": scheduler_file,
         "window": run["scheduled_at"],
+        "owner": "heartbeat-operator",
         "observer": "never-observed-diff",
         "check": {
             "outcome": "absent",
@@ -88,6 +89,6 @@ for run in expected_runs:
     }}))
 ```
 
-Run against the two ledgers above, it prints one record, for `run-0745`, with `outcome: absent`: the job looked for `run-0745` in the records ledger and found nothing. On a `never_observed` record that is the finding, so the run that appends it to `records.jsonl` also alerts `heartbeat-operator` at once. If the 07:45 post later turns up after all, the recheck that finds it appends a record with `outcome: failed`; the `never_observed` record itself is never edited.
+Run against the two ledgers above, it prints one record, for `run-0745`, with `outcome: absent`: the job looked for `run-0745` in the records ledger and found nothing. On a `never_observed` record that is the finding, so the run that appends it to `records.jsonl` also alerts `heartbeat-operator` at once. If the 07:45 post later turns up after all, a check record pointing at `disp-run-0745-never-observed` is appended with `outcome: failed`; the `never_observed` record itself is never edited.
 
 Run against an empty `scheduler.jsonl`, it exits non-zero with `FAIL-CLOSED: the scheduler ledger is empty`. A diff against an empty source would otherwise report zero gaps, which is the most reassuring possible output from the least information.
