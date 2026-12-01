@@ -6,7 +6,7 @@ coverage:
     total: 376
     pct: 90.4
     stale: 180
-    stubs: 32
+    stubs: 33
     unjudged: 0
   agents:
     translated: 3
@@ -34,5 +34,5 @@ coverage:
     total: 510
     pct: 67.8
     stale: 185
-    stubs: 43
+    stubs: 44
     unjudged: 1
