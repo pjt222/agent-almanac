@@ -10,9 +10,10 @@
 //   2. VALUES: the block defines exactly the five outcomes, in its table and in its yaml fence,
 //      and the fence's `check` object has exactly the four fields the records use.
 //   3. USE: every `outcome` value written anywhere in either skill's SKILL.md or
-//      references/EXAMPLES.md (any fence, any language, or prose) is one of the five, and every
-//      `check` object in a yaml or jsonl example has exactly the four fields. A value inside a
-//      string the scan cannot see as `outcome: <value>` or `"outcome": "<value>"` is not covered.
+//      references/EXAMPLES.md (inline code in prose, yaml, json, jsonl or Python) is one of the
+//      five, read to the end of its value; and every `check` object in those files has exactly
+//      the four fields, with as many parsed check objects as `check` keys in the text, so a
+//      check moved into a fence the test cannot parse is reported rather than skipped.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -72,41 +73,77 @@ const SKILL_FILES = SKILLS.flatMap((id) => [join(REPO_ROOT, 'skills', id, 'SKILL
   .filter((candidate) => existsSync(candidate));
 const relative = (file) => file.slice(REPO_ROOT.length + 1);
 
+// Each spelling of a key named exactly `outcome`, read to the end of its value, so a value with
+// anything appended (`absent2`, `verified by actor`, `verified.late`) is read whole.
+const OUTCOME_PATTERNS = [
+  /`outcome:[ \t]*([^`\n]*)`/g, // inline code in prose: `outcome: absent`
+  /"outcome"[ \t]*:[ \t]*"([^"\n]*)"/g, // JSON, and Python dict literals
+  /'outcome'[ \t]*:[ \t]*'([^'\n]*)'/g,
+  /(?<![A-Za-z_"'`])outcome:[ \t]*([^\n,}#]*)/g, // YAML, block or flow; stops at , } or a comment
+];
+
 test('every outcome written in either skill, in any fence or in prose, is one of the five', () => {
   let seen = 0;
   for (const file of SKILL_FILES) {
     const text = readFileSync(file, 'utf8');
-    // A key named exactly `outcome` (not `expected_outcome`), quoted or not, its value on the same
-    // line. Hyphens are part of the value, so `absent-confirmed` is read whole, not as `absent`.
-    for (const [, value] of text.matchAll(/(?<![A-Za-z_])["'`]?outcome["'`]?[ \t]*:[ \t]*["'`]?([A-Za-z_-]+)/g)) {
-      seen += 1;
-      assert.ok(OUTCOMES.includes(value), `${relative(file)} uses outcome "${value}", which is not one of ${OUTCOMES.join(', ')}`);
+    for (const pattern of OUTCOME_PATTERNS) {
+      for (const [, raw] of text.matchAll(pattern)) {
+        const value = raw.trim().replace(/^["']|["']$/g, '');
+        seen += 1;
+        assert.ok(OUTCOMES.includes(value), `${relative(file)} uses outcome "${value}", which is not one of ${OUTCOMES.join(', ')}`);
+      }
     }
   }
   assert.ok(seen >= 14, `expected at least 14 outcome values across the two skills, saw ${seen}; is the scan still reading them?`);
 });
 
-test('every check object in a yaml or jsonl example has exactly the four fields', () => {
-  let checks = 0;
-  const visit = (node, file) => {
-    if (Array.isArray(node)) return node.forEach((item) => visit(item, file));
+// Every fence in a file, with its tag and its body dedented by the opener's own indent (a fence
+// inside a list item is indented).
+function fencesOf(text) {
+  return [...text.matchAll(/^( *)```([A-Za-z0-9_-]*)\n([\s\S]*?)^ *```/gm)].map(([, indent, tag, rawBody]) => ({
+    tag,
+    body: rawBody.split('\n').map((line) => (line.startsWith(indent) ? line.slice(indent.length) : line)).join('\n'),
+  }));
+}
+
+// The keys of every check object in one fence, by language; null for a language with none.
+function checkObjectsIn({ tag, body }) {
+  const found = [];
+  const visit = (node) => {
+    if (Array.isArray(node)) return node.forEach(visit);
     if (node === null || typeof node !== 'object') return;
     for (const [key, value] of Object.entries(node)) {
-      if (key === 'check' && value !== null && typeof value === 'object') {
-        checks += 1;
-        assert.deepEqual(Object.keys(value), CHECK_FIELDS, `${relative(file)} has a check object with fields ${Object.keys(value).join(', ')}`);
-      }
-      visit(value, file);
+      if (key === 'check' && value !== null && typeof value === 'object') found.push(Object.keys(value));
+      visit(value);
     }
   };
-  for (const file of SKILL_FILES) {
-    const text = readFileSync(file, 'utf8');
-    // A fence inside a list item is indented; strip the opener's own indent from its body.
-    for (const [, indent, tag, rawBody] of text.matchAll(/^( *)```(yaml|jsonl)\n([\s\S]*?)^ *```/gm)) {
-      const body = rawBody.split('\n').map((line) => (line.startsWith(indent) ? line.slice(indent.length) : line)).join('\n');
-      if (tag === 'yaml') visit(yamlLib.load(body), file);
-      else body.split('\n').filter((line) => line.trim()).forEach((line) => visit(JSON.parse(line), file));
+  if (tag === 'yaml' || tag === 'yml') visit(yamlLib.load(body));
+  else if (tag === 'json') visit(JSON.parse(body));
+  else if (tag === 'jsonl') body.split('\n').filter((line) => line.trim()).forEach((line) => visit(JSON.parse(line)));
+  else if (tag === 'python') {
+    // A dict literal: the keys on the lines between `"check": {` and its closing brace line.
+    for (const match of body.matchAll(/["']check["'][ \t]*:[ \t]*\{[ \t]*\n([\s\S]*?)^[ \t]*\},?[ \t]*$/gm)) {
+      found.push([...match[1].matchAll(/^[ \t]*["'](\w+)["'][ \t]*:/gm)].map((key) => key[1]));
     }
   }
-  assert.ok(checks >= 9, `expected at least 9 check objects in the examples, saw ${checks}; is the scan still reading them?`);
+  return found;
+}
+
+// `check` keys as text: a YAML block key, a YAML flow or JSON key followed by `{`.
+const CHECK_KEY_PATTERNS = [/^[ \t]*check:[ \t]*$/gm, /(?<![A-Za-z_"'`])check:[ \t]*\{/g, /["']check["'][ \t]*:[ \t]*\{/g];
+
+test('every check object in either skill has exactly the four fields, and none is out of reach', () => {
+  let parsed = 0;
+  for (const file of SKILL_FILES) {
+    for (const fence of fencesOf(readFileSync(file, 'utf8'))) {
+      const objects = checkObjectsIn(fence);
+      const keysInText = CHECK_KEY_PATTERNS.reduce((total, pattern) => total + [...fence.body.matchAll(pattern)].length, 0);
+      assert.equal(objects.length, keysInText, `${relative(file)}: a \`${fence.tag || 'untagged'}\` fence has ${keysInText} check key(s) in its text but ${objects.length} parsed check object(s)`);
+      for (const keys of objects) {
+        parsed += 1;
+        assert.deepEqual(keys, CHECK_FIELDS, `${relative(file)} has a check object with fields ${keys.join(', ')}`);
+      }
+    }
+  }
+  assert.ok(parsed >= 11, `expected at least 11 check objects in the two skills, saw ${parsed}; is the scan still reading them?`);
 });
