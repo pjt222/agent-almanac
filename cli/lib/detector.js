@@ -55,6 +55,10 @@ const GLOBAL_RULES = [
   // Hermes (global only) — home per resolveHermesHome() (#604): $HERMES_HOME,
   // Windows-native default (%LOCALAPPDATA%\hermes), then ~/.hermes.
   { id: 'hermes', displayName: 'Hermes Agent', check: () => existsSync(resolve(resolveHermesHome(), 'config.yaml')), marker: '~/.hermes/ (or HERMES_HOME)', scope: 'global' },
+  // Antigravity CLI (`agy`) has no auto-detection rule (#1129): its workspace
+  // skills share `.agents/skills/` with `universal`, which is always detected,
+  // so auto-detecting both would collide on every default install/uninstall/audit.
+  // Reached explicitly with `-f antigravity`.
 ];
 
 /**

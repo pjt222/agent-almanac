@@ -9,7 +9,7 @@ skills: [install-almanac-content]
 
 # Installation
 
-Get agent-almanac's full library of skills, agents, and teams discoverable to Claude Code (and 11 other agentic frameworks) on any operating system, validated end-to-end.
+Get agent-almanac's full library of skills, agents, and teams discoverable to Claude Code (and 14 other CLI adapters, including Universal `.agents/skills/`) on any operating system, validated end-to-end.
 
 ## When to Use This Guide
 
@@ -23,7 +23,7 @@ Get agent-almanac's full library of skills, agents, and teams discoverable to Cl
 | Path | Best for | Trade-off |
 |---|---|---|
 | **Plugin** (Phase 1) | Claude Code only, single-user | Atomic enable/disable; native discovery |
-| **Global CLI** (Phase 2) | Multi-framework, multi-project | One install reaches Claude Code + Cursor + Codex + Gemini + Aider + 7 more |
+| **Global CLI** (Phase 2) | Multi-framework, multi-project | One install reaches 15 adapters (Claude Code, Cursor, Codex, Gemini, Copilot, pi, Antigravity CLI, Universal, and 7 more) |
 | **Both** | Hybrid workflows | Pick a single skill-discovery channel per project to avoid double registration |
 
 Phase 0 (prereqs) and Phase 4 (verify) apply to both.
@@ -147,7 +147,7 @@ Same commands work in PowerShell with quoted Windows paths (`"$HOME\.claude-mark
 
 ## Phase 2 — Global CLI install (cross-framework)
 
-Use this *instead of or alongside* Phase 1 when targeting Cursor, Codex, Gemini, Aider, OpenCode, Windsurf, Vibe, Hermes, or OpenClaw.
+Use this *instead of or alongside* Phase 1 when targeting Cursor, Codex, Gemini, Copilot, pi (pi.dev), Antigravity CLI, Aider, OpenCode, Windsurf, Vibe, Hermes, OpenClaw, AI Edge, or Universal (`.agents/skills/`).
 
 Requires Node.js 26 or newer (`engines` in package.json). npm only warns (EBADENGINE) on an older Node, so check `node --version` first.
 
@@ -187,6 +187,23 @@ Useful commands:
 | `agent-almanac sync` | Reconcile installed state with `agent-almanac.yml` manifest |
 
 See [cli/README.md](../cli/README.md) for the full surface.
+
+### Antigravity CLI note
+
+Do **not** run `agy plugin install` directly on a raw `agent-almanac` checkout: it copies the full repository (`viz/`, `tests/`, `i18n/`, and `_template` scaffolding) into `~/.gemini/config/plugins/` and skips all 76 agents on Claude `model:` tiers (`sonnet`/`opus`).
+
+Use either:
+1. **Selective CLI installs** (skills in `.agents/skills/` or `~/.gemini/config/skills/`, generated agents in `~/.gemini/config/agents/`):
+   ```bash
+   agent-almanac install commit-changes -f antigravity
+   agent-almanac install --agent code-reviewer -f antigravity
+   ```
+2. **Clean Antigravity plugin bundle** (default `--set curated`: 28 curated skills ~4.2K tokens + 76 translated agents ~3.2K tokens; `--set full` for all 375 skills ~55.4K tokens):
+   ```bash
+   npm run build:antigravity-plugin -- --out /tmp/agent-almanac-agy-plugin
+   agy plugin validate /tmp/agent-almanac-agy-plugin --strict
+   agy plugin install /tmp/agent-almanac-agy-plugin
+   ```
 
 ### Hermes note
 

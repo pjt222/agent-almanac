@@ -158,7 +158,7 @@ or silently change the content under them. The refusal names three ways forward:
     existing link into the package (`install` needs `--force` to replace it), so scatter or
     uninstall it first.
 
-14 adapters: Claude Code, Cursor, Codex, Gemini, Aider, OpenCode, Windsurf, Vibe, Hermes, OpenClaw, AI Edge, Copilot, pi (pi.dev), and Universal. Universal's `.agents/skills/` also reaches any other tool that reads that folder. See [cli/README.md](cli/README.md).
+15 adapters: Claude Code, Cursor, Codex, Gemini, Aider, OpenCode, Windsurf, Vibe, Hermes, OpenClaw, AI Edge, Copilot, pi (pi.dev), Antigravity CLI, and Universal. Universal's `.agents/skills/` also reaches any other tool that reads that folder. See [cli/README.md](cli/README.md).
 
 ### Path 4 — pi package (pi.dev)
 
@@ -169,6 +169,20 @@ pi install npm:agent-almanac            # a curated set of skills, for pi only, 
 **Needs a release after 1.9.1.** 1.9.1 and earlier have no `pi` key, so pi loads every skill they ship (371 in 1.9.1), and the install gives no warning. `npm view agent-almanac pi` prints the curated list for a version that carries it, and nothing for 1.9.1.
 
 The pi package carries a curated set, not every skill. pi lists every installed skill's name, description and path in each request, and all of them would add about 65,000 tokens (measured with pi 1.4.0 in `tests/results/2026-10-22-pi-package-manifest/`; the figure grows with the length of the install path). The set is the AI-welfare skills (`meditate`, `heal`, `breathe`, `rest`, `honesty-humility` and their kin), the reasoning-balance skills (`redirect`, `awareness`, …) and advocatus-diaboli's review skills (`argumentation`, `review-research`, …), with `bootstrap-agent-identity`. `pi.skills` in `package.json` lists them. To narrow it further, use pi's settings filter (`{"source": "npm:agent-almanac", "skills": [...]}`). For any skill outside the set, install it with the CLI (Path 3), since pi also reads the universal adapter's `.agents/skills/`.
+
+### Path 5 — Antigravity CLI (`agy`) plugin
+
+Do **not** run `agy plugin install` directly against a raw `agent-almanac` checkout: `agy plugin install` copies the entire tree (`viz/`, `tests/`, `i18n/`, `_template` scaffolding) into `~/.gemini/config/plugins/` and leaves `0/76` agents loadable because raw `agents/*.md` declare Claude `model:` tiers (`sonnet`/`opus`).
+
+Instead, either install selectively with the CLI adapter (`agent-almanac install <id> -f antigravity`, Path 3) or build and install a clean, validated plugin bundle:
+
+```bash
+npm run build:antigravity-plugin -- --out /tmp/agent-almanac-agy-plugin
+agy plugin validate /tmp/agent-almanac-agy-plugin --strict
+agy plugin install /tmp/agent-almanac-agy-plugin
+```
+
+By default `--set curated` bundles the 28-skill curated set from `package.json`'s `pi.skills` (~4.2K tokens of skill metadata) plus all 76 translated agents (~3.2K tokens, YAML-sequence `tools:`, Claude `model:` tiers omitted), excluding `_template`, `viz/`, `tests/`, and `i18n/`. Pass `--set full` to include all 375 skills (~55.4K tokens of skill metadata; note Antigravity's customization context budget), `--skills id1,id2`, or `--agents none`. Measured with `agy 1.5.20` in `tests/results/2026-11-30-antigravity-plugin/RESULT.md`.
 
 ### Verify
 

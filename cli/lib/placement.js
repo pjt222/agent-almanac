@@ -2,15 +2,16 @@
  * placement.js — What sits at an install path, and how the CLI puts content
  * there or takes it away, decided without following a link.
  *
- * Ten adapters place content at thirteen sites between them: universal,
- * claude-code, opencode, openclaw, hermes, vibe, gemini, cursor, copilot and pi.
- * By default each site holds a link into the content root. With
+ * Eleven adapters place content at fourteen sites between them: universal,
+ * claude-code, opencode, openclaw, hermes, vibe, gemini, cursor, copilot, pi
+ * and antigravity. By default each site holds a link into the content root. With
  * `--from-package copy` it holds a copy instead, marked so that the CLI can
  * tell its own copy from anything else (#606 part 2). The adapters keep their
  * own path arithmetic and call these at each site.
  *
- * Some sites hold a file the CLI generates instead: pi's agents (#1007), and
- * windsurf's rules, ai-edge's distillations and vibe's agent TOML (#998).
+ * Some sites hold a file the CLI generates instead: pi's agents (#1007),
+ * antigravity's agents (#1129), and windsurf's rules, ai-edge's distillations
+ * and vibe's agent TOML (#998).
  * Those are written in either placement and carry the same marker as a copied
  * file, so they get a copy's ownership (placeCopy() with `content`, and
  * placeGenerated() / removeGenerated()). Cursor's `.cursor/rules/<id>.mdc` is
