@@ -69,15 +69,18 @@ if not expected_runs:
     sys.exit("FAIL-CLOSED: the scheduler ledger is empty; the window is unobserved, not quiet")
 
 checked_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-for run in expected_runs:
-    if run["run_id"] in recorded_ids:
-        continue
+try:  # build every record before printing any, so a malformed line prints nothing
+    missing = [run for run in expected_runs if run["run_id"] not in recorded_ids]
+    windows = [run["scheduled_at"] for run in missing]
+except KeyError as error:
+    sys.exit(f"FAIL-CLOSED: a scheduler line lacks {error}; the window is unobserved")
+for run, window in zip(missing, windows):
     print(json.dumps({"run_id": run["run_id"], "disposition": {
         "id": f"disp-{run['run_id']}-never-observed",
         "class": "never_observed",
-        "candidate_action": "post digest to ops channel",
+        "candidate_action": f"the post scheduled for {run['run_id']}",
         "expected_intent_source": scheduler_file,
-        "window": run["scheduled_at"],
+        "window": window,
         "owner": "heartbeat-operator",
         "observer": "never-observed-diff",
         "check": {

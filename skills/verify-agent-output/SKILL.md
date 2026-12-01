@@ -356,10 +356,10 @@ Key principles for disagreement reporting:
 ## Related Skills
 
 - `fail-early-pattern` — complementary: fail-early catches bad input at the start; verify-agent-output catches bad output at the end
-- `record-negative-evidence` — the mirror image: records an action an agent did not take, with the same check outcomes as Step 3.5
-- `circuit-breaker-pattern` — complementary: degrades gracefully when a tool call fails; a completion receipt confirms a call that reported success
 - `security-audit-codebase` — overlapping concern: security audits verify that code meets security expectations, a specific case of deliverable validation
 - `honesty-humility` — complementary: honest agents acknowledge uncertainty, making verification gaps visible rather than hiding them
 - `review-skill-format` — verify-agent-output can validate that a produced SKILL.md meets format requirements, a concrete instance of deliverable validation
 - `create-team` — teams that coordinate multiple agents benefit from structured handoff validation at each coordination step
 - `test-team-coordination` — tests whether team handoffs produce verifiable deliverables, exercising this skill's procedures end to end
+- `record-negative-evidence` — the mirror image: records an action an agent did not take, with the same check outcomes as Step 3.5
+- `circuit-breaker-pattern` — complementary: degrades gracefully when a tool call fails; a completion receipt confirms a call that reported success

@@ -24,7 +24,7 @@ metadata:
 
 # Record Negative Evidence
 
-Every logging and verification practice records what an agent did. This skill records what it did not do. A skipped, refused, or deferred action is not empty space: downstream it is indistinguishable from a crash, a job that was never scheduled, or a policy that refused in silence, and people fill the gap with whichever story is convenient. A disposition record makes the non-event explicit (what was considered, what stopped it, who owns the next look), and a second observer keeps that record from being the skipping agent's alibi. It is the mirror image of the completion receipt in `verify-agent-output`, and both use the same check outcomes.
+Most logging and verification practices record what an agent did. This skill records what it did not do. A skipped, refused, or deferred action is not empty space: downstream it is indistinguishable from a crash, a job that was never scheduled, or a policy that refused in silence, and people fill the gap with whichever story is convenient. A disposition record makes the non-event explicit (what was considered, what stopped it, who owns the next look), and a second observer keeps that record from being the skipping agent's alibi. It is the mirror image of the completion receipt in `verify-agent-output`, and both use the same check outcomes.
 
 ## When to Use
 
@@ -46,6 +46,12 @@ Every logging and verification practice records what an agent did. This skill re
 ### Step 1: Classify the Non-Event
 
 Sort every non-event into one of three classes before writing anything. The class decides which fields the record needs and what happens next.
+
+```text
+expected by a source, but nothing was recorded at all   -> never_observed
+a condition is not met, and it clears by itself         -> deferred
+a gate fired that only a rule or authorization reopens  -> refused
+```
 
 | `class` | Means | Required fields | Next action |
 |---|---|---|---|
@@ -143,6 +149,7 @@ A `never_observed` record is the one the actor cannot write, so it comes from co
 ```bash
 # expected.ids: ids the expected-intent source lists for the window, one per line
 # recorded.ids: ids with an action receipt or a disposition record in the same window
+rm -f never_observed.ids        # never leave a previous run's result behind a refusal
 work_dir=$(mktemp -d) || exit 1
 if [ ! -s expected.ids ]; then
   echo "FAIL-CLOSED: no expected-intent data for the window; it is unobserved, not quiet" >&2
@@ -183,7 +190,11 @@ recheck:
 
 ### Step 6: Size the Record to the Blast Radius
 
-Most skips are cheap, and witnessing each one independently would cost more than the skips do. Tier the record by what the skipped action could have done:
+Most skips are cheap, and witnessing each one independently would cost more than the skips do. Tier the record by what the skipped action could have done, and write the tier into it:
+
+```yaml
+tier: consequential              # low | consequential
+```
 
 | Tier | Typical skipped action | Record | Check |
 |---|---|---|---|
