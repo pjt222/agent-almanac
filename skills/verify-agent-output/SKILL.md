@@ -208,7 +208,7 @@ completion_receipt:
 
 **Expected:** Every external side effect has a receipt naming its next actor, observer surface, and failure domain, with `target_level`, `claim_level`, and `check` recorded separately.
 
-**On failure:** If no independent read path exists, the effect cannot rise above `accepted`: report `claim_level: accepted` with `outcome: not_checked`, never "done", and name the missing surface in the structured disagreement (Step 6).
+**On failure:** If no independent read path exists, a read through the writer's own path still records what it found as the `check`, but `claim_level` stays `accepted`, because a rung needs an independent read. Never report the effect as done, and name the missing surface in the structured disagreement (Step 6).
 
 ### Step 4: Run Fidelity Checks on Compressed Outputs
 
