@@ -44,11 +44,11 @@ The 07:45 run has no line. Cron started the agent, and it crashed while loading 
 
 ## Step 4, Runnable
 
-The diff job reads both ledgers for one window (one file pair per window here; filter by `scheduled_at` if yours span several) and writes a `never_observed` disposition for every scheduled run that left no record. It fails closed when either ledger is missing, unreadable, or (for the scheduler) empty.
+The diff job reads both ledgers for one window (one file pair per window here; filter by `scheduled_at` if yours span several) and writes a `never_observed` disposition for every scheduled run that left neither a disposition nor an action receipt (an appended check does not count). It fails closed when either ledger is missing, unreadable, or (for the scheduler) empty.
 
 ```python
 #!/usr/bin/env python3
-"""Write a never_observed disposition for every scheduled run that left no record."""
+"""Write a never_observed disposition for every scheduled run with neither a disposition nor an action receipt."""
 import json
 import sys
 from datetime import datetime, timezone
@@ -62,7 +62,9 @@ def load_jsonl(file_name):
 scheduler_file, records_file = sys.argv[1], sys.argv[2]
 try:
     expected_runs = load_jsonl(scheduler_file)
-    recorded_ids = {entry["run_id"] for entry in load_jsonl(records_file)}
+    # An appended check (check_of) is not a record of the run; a disposition or an action receipt is.
+    recorded_ids = {entry["run_id"] for entry in load_jsonl(records_file)
+                    if "disposition" in entry or "action_receipt" in entry.get("recheck", {})}
 except (OSError, ValueError, KeyError) as error:
     sys.exit(f"FAIL-CLOSED: cannot read the ledgers ({error!r}); the window is unobserved")
 if not expected_runs:
