@@ -193,7 +193,7 @@ When the deliverable is a change in another system, there is no file to hash, an
 | `failed` | The check ran and found evidence that contradicts the claim |
 | `unresolvable` | The check ran but could not resolve what the record names (an id, a surface, a rule) |
 | `absent` | The check ran in the named place and found nothing |
-| `not_checked` | No check by anyone other than the actor has run |
+| `not_checked` | No check against a source outside the actor's own account has run |
 
 ```yaml
 check:
@@ -203,7 +203,7 @@ check:
   evidence: null         # the value or line the outcome rests on
 ```
 
-Only an observer other than the actor records `verified`, `failed`, `unresolvable`, or `absent`; whatever the actor writes about itself is `not_checked`. A `verified` needs something seen: a confirmed absence is `absent`, never `verified`. Never fold `absent` or `not_checked` into `failed` or `verified`: finding nothing contradicts nothing, and an unchecked claim has not passed.
+What counts is where the evidence comes from, not who reads it: `verified`, `failed`, `unresolvable`, and `absent` rest on a source outside the actor's own account (the destination read back, a gate's log, a scheduler ledger), and what the actor reports about itself (its own log, memory, or summary) is `not_checked`. A `verified` needs something seen, so a confirmed absence is `absent`, never `verified`; for a removal, the destination's direct answer that this id is gone (a 404 or 410 on that id, a revocation entry) is that positive evidence. Never fold `absent` or `not_checked` into `failed` or `verified`: finding nothing contradicts nothing, and an unchecked claim has not passed.
 <!-- outcome-vocabulary:end -->
 
 `claim_level` rises to a rung only on a `verified` read of that rung, and the receipt is done when it equals `target_level`. Until then the receipt is in the state `written_pending_observer_visibility`: the check reads `not_checked` or `absent`, and the receipt carries a deadline (`expires_at`) and an `expiry_action`: `observe` again, `draft` a correction, `ask` a human, or `abort`, never a blind re-write.
