@@ -148,11 +148,11 @@ For a disposition the shared rule is stricter: the check is appended by someone 
 
 ### Step 4: Detect Never-Observed Work from an Independent Source
 
-A `never_observed` record is the one the actor cannot write, so it comes from comparing what was expected with what was recorded. An independent expected-intent source (a scheduler ledger, a queue, a cron table, an ingress log) lists what should have been considered in a window. Every item it lists needs either an action receipt or a disposition record.
+A `never_observed` record is the one the actor cannot write, so it comes from comparing what was expected with what was recorded. An independent expected-intent source (a scheduler ledger, a queue, a cron table, an ingress log) lists what should have been considered in a window. Every item it lists needs an action receipt, a disposition record, or a recheck (Step 5), each of which records what the run decided.
 
 ```bash
 # expected.ids: ids the expected-intent source lists for the window, one per line
-# recorded.ids: ids with an action receipt or a disposition record in the same window
+# recorded.ids: ids with an action receipt, a disposition, or a recheck in the same window
 rm -f never_observed.ids        # never leave a previous run's result behind a refusal
 work_dir=$(mktemp -d) || exit 1
 if [ ! -s expected.ids ]; then
@@ -169,7 +169,7 @@ rm -rf "${work_dir:?}"
 
 For each id in `never_observed.ids`, the comparing job writes a `never_observed` record with itself as `observer` and as `checked_by`, `outcome: absent`, and the two lookups as `evidence`: the source listed the id for the window, and no receipt or disposition carries it. Here `absent` is the finding, and it fails closed: alert the record's owner now rather than waiting for a deadline. If the action turns up late, append a check record (Step 3's shape) with `outcome: failed`; the `never_observed` record itself stays as it was. A missing heartbeat is the same case for the whole loop: alert, and never read silence as "nothing to do".
 
-**Expected:** Every item the expected-intent source lists for the window has an action receipt or a disposition record; the rest are written as `never_observed`. An empty or unreadable source stops the run instead of reporting zero gaps.
+**Expected:** Every item the expected-intent source lists for the window has an action receipt, a disposition record, or a recheck; the rest are written as `never_observed`. An empty or unreadable source stops the run instead of reporting zero gaps.
 
 **On failure:** If no independent expected-intent source exists, the loop cannot notice its own blind spots. Say so wherever its results are reported, and add a source (even a plain ledger of scheduled runs) before reading "no records" as "no work".
 

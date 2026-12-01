@@ -31,7 +31,7 @@ Cron appends a line to a scheduler ledger before it starts the agent. That ledge
 {"run_id": "run-0800", "recheck": {"id": "disp-0715/recheck-1", "recheck_of": "disp-0715", "at": "2026-08-18T08:00:03Z", "preconditions_observed": {"digest_age_sec": 900}, "result": "acted", "action_receipt": "receipt-0800"}}
 ```
 
-The 07:45 run has no line. Cron started the agent, and it crashed while loading its configuration, before it evaluated anything. It wrote nothing, so nothing it wrote can show the gap.
+A run that simply acts writes one line carrying its receipt, `{"run_id": "...", "action_receipt": "..."}`; none of this morning's runs did. The 07:45 run has no line. Cron started the agent, and it crashed while loading its configuration, before it evaluated anything. It wrote nothing, so nothing it wrote can show the gap.
 
 ## What Each Line Tells the Next Reader
 
@@ -44,11 +44,11 @@ The 07:45 run has no line. Cron started the agent, and it crashed while loading 
 
 ## Step 4, Runnable
 
-The diff job reads both ledgers for one window (one file pair per window here; filter by `scheduled_at` if yours span several) and writes a `never_observed` disposition for every scheduled run that left neither a disposition nor an action receipt (an appended check does not count). It fails closed when either ledger is missing, unreadable, or (for the scheduler) empty.
+The diff job reads both ledgers for one window (one file pair per window here; filter by `scheduled_at` if yours span several) and writes a `never_observed` disposition for every scheduled run that left no disposition, recheck, or action receipt (an appended check does not count, since it records an observer's look, not the run's decision). It fails closed when either ledger is missing, unreadable, or (for the scheduler) empty.
 
 ```python
 #!/usr/bin/env python3
-"""Write a never_observed disposition for every scheduled run with neither a disposition nor an action receipt."""
+"""Write a never_observed disposition for every scheduled run with no disposition, recheck, or action receipt."""
 import json
 import sys
 from datetime import datetime, timezone
@@ -62,9 +62,10 @@ def load_jsonl(file_name):
 scheduler_file, records_file = sys.argv[1], sys.argv[2]
 try:
     expected_runs = load_jsonl(scheduler_file)
-    # An appended check (check_of) is not a record of the run; a disposition or an action receipt is.
+    # A disposition, a recheck, or an action receipt records what the run decided;
+    # an appended check (check_of) records an observer's look and does not count.
     recorded_ids = {entry["run_id"] for entry in load_jsonl(records_file)
-                    if "disposition" in entry or "action_receipt" in entry.get("recheck", {})}
+                    if "disposition" in entry or "recheck" in entry or "action_receipt" in entry}
 except (OSError, ValueError, KeyError) as error:
     sys.exit(f"FAIL-CLOSED: cannot read the ledgers ({error!r}); the window is unobserved")
 if not expected_runs:
