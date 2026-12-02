@@ -3,7 +3,7 @@
 //
 // guides/almanac-skills-in-pi-durable.md shows a pi-durable extension and host whose code
 // lives in scripts/test/_pi-durable-example/. That directory is a package of its own: pi-ai
-// pulls in about ninety packages, two of them with install scripts, and none of the
+// pulls in about ninety packages, which can carry install scripts, and none of the
 // repository's own installs should carry them. Its example.test.mjs runs the example, in the
 // pi-durable-example workflow. This file needs none of those packages and runs in the
 // required suite.

@@ -149,7 +149,7 @@ The `stopReason: 'toolUse'` matters. Without it, the run still finishes, but the
 - the `read` call returns the chosen skill's `SKILL.md`;
 - pi-ai and chord resolve to one installed copy, from the example and from pi-durable alike.
 
-Those packages are the example's own, so none of the repository's other installs carries them. To run the example, run `npm ci --ignore-scripts` and then `npm test` in that directory. The example does not need the install scripts two of pi-ai's dependencies carry.
+Those packages are the example's own, so none of the repository's other installs carries them. To run the example, run `npm ci --ignore-scripts` and then `npm test` in that directory. The example does not need any install script that pi-ai's dependencies carry.
 
 For a real model, set a configured provider on `models` instead of the faux one (pi-durable's README, "Quick Start"). For a restart-safe host, open a SQLite or JSONL storage instead of `MemoryStorage` (its "Storage" section).
 

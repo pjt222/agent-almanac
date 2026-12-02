@@ -1,6 +1,6 @@
 name: pi-durable example
 # Runs the example from guides/almanac-skills-in-pi-durable.md (#1009). Its packages are its own
-# (scripts/test/_pi-durable-example/package.json): pi-ai pulls in about ninety, two of them with
+# (scripts/test/_pi-durable-example/package.json): pi-ai pulls in about ninety, which can carry
 # install scripts, so no other job installs them, and this one installs them with
 # --ignore-scripts, which the example does not need. The checkout keeps no token in .git/config.
 #
