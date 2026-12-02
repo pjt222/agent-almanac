@@ -1,10 +1,10 @@
 locale: wenyan
-last_updated: '2026-11-27'
+last_updated: '2026-12-01'
 coverage:
   skills:
     translated: 345
-    total: 375
-    pct: 92
+    total: 376
+    pct: 91.8
     stale: 309
     stubs: 6
     unjudged: 1
@@ -31,8 +31,8 @@ coverage:
     unjudged: 0
   total:
     translated: 345
-    total: 509
-    pct: 67.8
+    total: 510
+    pct: 67.6
     stale: 309
     stubs: 6
     unjudged: 1

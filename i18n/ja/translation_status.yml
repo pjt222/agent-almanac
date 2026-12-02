@@ -1,12 +1,12 @@
 locale: ja
-last_updated: '2026-11-27'
+last_updated: '2026-12-01'
 coverage:
   skills:
     translated: 347
-    total: 375
-    pct: 92.5
-    stale: 175
-    stubs: 23
+    total: 376
+    pct: 92.3
+    stale: 176
+    stubs: 24
     unjudged: 2
   agents:
     translated: 3
@@ -31,8 +31,8 @@ coverage:
     unjudged: 1
   total:
     translated: 353
-    total: 509
-    pct: 69.4
-    stale: 180
-    stubs: 34
+    total: 510
+    pct: 69.2
+    stale: 181
+    stubs: 35
     unjudged: 3
