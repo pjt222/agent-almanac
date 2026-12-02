@@ -1,11 +1,11 @@
 {
   "meta": {
-    "generated": "2026-10-27T14:20:11.020Z",
-    "totalSkills": 374,
+    "generated": "2026-12-01T21:55:55.274Z",
+    "totalSkills": 376,
     "totalAgents": 76,
     "totalTeams": 22,
-    "totalNodes": 472,
-    "totalLinks": 1936,
+    "totalNodes": 474,
+    "totalLinks": 1944,
     "totalAgentLinks": 301,
     "totalTeamLinks": 73,
     "totalDomains": 67,
@@ -57,7 +57,7 @@
     },
     "general": {
       "description": "Cross-cutting development environment and workflow skills",
-      "count": 27
+      "count": 29
     },
     "citations": {
       "description": "Academic and software citation management with R and BibTeX",
@@ -3310,7 +3310,7 @@
       "domain": "general",
       "complexity": "intermediate",
       "language": "multi",
-      "description": "Evidence trails and deliverable validation for inter-agent handoffs",
+      "description": "Evidence trails, deliverable validation, and completion receipts for inter-agent handoffs and external side effects",
       "tags": [
         "verification",
         "trust",
@@ -3325,7 +3325,9 @@
         "honesty-humility",
         "review-skill-format",
         "create-team",
-        "test-team-coordination"
+        "test-team-coordination",
+        "record-negative-evidence",
+        "circuit-breaker-pattern"
       ],
       "path": "verify-agent-output/SKILL.md",
       "locales": [
@@ -3339,6 +3341,37 @@
         "wenyan-lite",
         "wenyan",
         "wenyan-ultra"
+      ]
+    },
+    {
+      "id": "record-negative-evidence",
+      "type": "skill",
+      "title": "Record Negative Evidence",
+      "domain": "general",
+      "complexity": "intermediate",
+      "language": "multi",
+      "description": "Disposition records for deferred, refused, and never-observed actions, checked by an observer other than the actor",
+      "tags": [
+        "general",
+        "verification",
+        "negative-evidence",
+        "disposition-record",
+        "audit-trail",
+        "inter-agent"
+      ],
+      "related": [
+        "verify-agent-output",
+        "implement-audit-trail",
+        "fail-early-pattern",
+        "circuit-breaker-pattern",
+        "conduct-post-mortem"
+      ],
+      "path": "record-negative-evidence/SKILL.md",
+      "locales": [
+        "de",
+        "zh-CN",
+        "ja",
+        "es"
       ]
     },
     {
@@ -3359,11 +3392,9 @@
       ],
       "related": [
         "read-continue-here",
-        "bootstrap-agent-identity",
-        "manage-memory",
-        "commit-changes",
-        "write-claude-md",
-        "coordinate-peer-sessions"
+        "verify-continue-here",
+        "coordinate-peer-sessions",
+        "bootstrap-agent-identity"
       ],
       "path": "write-continue-here/SKILL.md",
       "locales": [
@@ -3397,9 +3428,9 @@
       ],
       "related": [
         "write-continue-here",
+        "verify-continue-here",
         "bootstrap-agent-identity",
-        "manage-memory",
-        "write-claude-md"
+        "manage-memory"
       ],
       "path": "read-continue-here/SKILL.md",
       "locales": [
@@ -3413,6 +3444,33 @@
         "wenyan-lite",
         "wenyan",
         "wenyan-ultra"
+      ]
+    },
+    {
+      "id": "verify-continue-here",
+      "type": "skill",
+      "title": "Verify Continue Here",
+      "domain": "general",
+      "complexity": "intermediate",
+      "language": "multi",
+      "description": "Verify a handoff draft to the full gate, stopping at the first round that passes or after round 3",
+      "tags": [
+        "session",
+        "continuity",
+        "handoff",
+        "verification",
+        "workflow"
+      ],
+      "related": [
+        "write-continue-here",
+        "read-continue-here"
+      ],
+      "path": "verify-continue-here/SKILL.md",
+      "locales": [
+        "de",
+        "zh-CN",
+        "ja",
+        "es"
       ]
     },
     {
@@ -3651,7 +3709,12 @@
         "manage-token-budget"
       ],
       "path": "decompose-into-pointer-units/SKILL.md",
-      "locales": []
+      "locales": [
+        "de",
+        "zh-CN",
+        "ja",
+        "es"
+      ]
     },
     {
       "id": "manage-bibliography",
@@ -8045,7 +8108,8 @@
         "coordinate-reasoning",
         "coordinate-swarm",
         "expand-awareness",
-        "meditate"
+        "meditate",
+        "create-workflow"
       ],
       "path": "unleash-the-agents/SKILL.md",
       "locales": [
@@ -18460,33 +18524,58 @@
       "type": "skill"
     },
     {
+      "source": "verify-agent-output",
+      "target": "record-negative-evidence",
+      "type": "skill"
+    },
+    {
+      "source": "verify-agent-output",
+      "target": "circuit-breaker-pattern",
+      "type": "skill"
+    },
+    {
+      "source": "record-negative-evidence",
+      "target": "verify-agent-output",
+      "type": "skill"
+    },
+    {
+      "source": "record-negative-evidence",
+      "target": "implement-audit-trail",
+      "type": "skill"
+    },
+    {
+      "source": "record-negative-evidence",
+      "target": "fail-early-pattern",
+      "type": "skill"
+    },
+    {
+      "source": "record-negative-evidence",
+      "target": "circuit-breaker-pattern",
+      "type": "skill"
+    },
+    {
+      "source": "record-negative-evidence",
+      "target": "conduct-post-mortem",
+      "type": "skill"
+    },
+    {
       "source": "write-continue-here",
       "target": "read-continue-here",
       "type": "skill"
     },
     {
       "source": "write-continue-here",
-      "target": "bootstrap-agent-identity",
-      "type": "skill"
-    },
-    {
-      "source": "write-continue-here",
-      "target": "manage-memory",
-      "type": "skill"
-    },
-    {
-      "source": "write-continue-here",
-      "target": "commit-changes",
-      "type": "skill"
-    },
-    {
-      "source": "write-continue-here",
-      "target": "write-claude-md",
+      "target": "verify-continue-here",
       "type": "skill"
     },
     {
       "source": "write-continue-here",
       "target": "coordinate-peer-sessions",
+      "type": "skill"
+    },
+    {
+      "source": "write-continue-here",
+      "target": "bootstrap-agent-identity",
       "type": "skill"
     },
     {
@@ -18496,6 +18585,11 @@
     },
     {
       "source": "read-continue-here",
+      "target": "verify-continue-here",
+      "type": "skill"
+    },
+    {
+      "source": "read-continue-here",
       "target": "bootstrap-agent-identity",
       "type": "skill"
     },
@@ -18505,8 +18599,13 @@
       "type": "skill"
     },
     {
-      "source": "read-continue-here",
-      "target": "write-claude-md",
+      "source": "verify-continue-here",
+      "target": "write-continue-here",
+      "type": "skill"
+    },
+    {
+      "source": "verify-continue-here",
+      "target": "read-continue-here",
       "type": "skill"
     },
     {
@@ -21382,6 +21481,11 @@
     {
       "source": "unleash-the-agents",
       "target": "meditate",
+      "type": "skill"
+    },
+    {
+      "source": "unleash-the-agents",
+      "target": "create-workflow",
       "type": "skill"
     },
     {
