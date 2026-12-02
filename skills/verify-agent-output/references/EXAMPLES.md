@@ -1,0 +1,149 @@
+# Worked Examples
+
+Companion to `verify-agent-output`. Every id, URL, and timestamp below is invented.
+
+## Evidence Commands
+
+Practical commands for generating the evidence types of Step 2:
+
+```bash
+# Checksums
+sha256sum output/data.csv output/report.html > evidence/checksums.txt
+
+# Row counts
+wc -l < input/raw.csv > evidence/input_rows.txt
+wc -l < output/data.csv > evidence/output_rows.txt
+
+# Test results (R)
+Rscript -e "results <- testthat::test_dir('tests'); cat(format(results))" > evidence/test_results.txt
+
+# Git diff summary
+git diff --stat HEAD~1 > evidence/diff_summary.txt
+
+# Timing (wrap the actual command)
+start_time=$(date +%s)
+# ... do the work ...
+end_time=$(date +%s)
+echo "duration_seconds: $((end_time - start_time))" > evidence/timing.txt
+```
+
+## Validation Commands
+
+Validation checks by category, for Step 3:
+
+```bash
+# Existence
+for file in output/report.html output/data.csv; do
+  test -f "$file" && echo "PASS: $file exists" || echo "FAIL: $file missing"
+done
+
+# Shape (CSV column check)
+head -1 output/data.csv | tr ',' '\n' | sort > /tmp/actual_cols.txt
+echo -e "grade\nid\nname\nscore" > /tmp/expected_cols.txt
+diff /tmp/expected_cols.txt /tmp/actual_cols.txt && echo "PASS: columns match" || echo "FAIL: column mismatch"
+
+# Row count
+actual_rows=$(wc -l < output/data.csv)
+[ "$actual_rows" -ge 101 ] && echo "PASS: $actual_rows rows (>= 100 + header)" || echo "FAIL: only $actual_rows rows"
+
+# Content range check (R)
+Rscript -e '
+  d <- read.csv("output/data.csv")
+  stopifnot(all(d$score >= 0 & d$score <= 100))
+  cat("PASS: all scores in [0, 100]\n")
+'
+
+# Behavior
+Rscript -e "testthat::test_dir('tests')" && echo "PASS: tests pass" || echo "FAIL: tests fail"
+
+# Consistency (row count preserved)
+input_rows=$(wc -l < input/raw.csv)
+output_rows=$(wc -l < output/data.csv)
+[ "$input_rows" -eq "$output_rows" ] && echo "PASS: row count preserved" || echo "FAIL: $input_rows -> $output_rows"
+```
+
+## Completion Receipts
+
+The two cases below go with Step 3.5.
+
+### A Write That Stays Absent
+
+An agent posts a status update to a team channel through a chat API. The API answers `201 Created` with a message id. The next actor is the on-call engineer, who reads the channel in the desktop client; the client reads the channel history endpoint, which is served from a replica.
+
+The write and the first read:
+
+```yaml
+completion_receipt:
+  intended_effect: "post the 09:00 status update to the on-call channel"
+  effect: write
+  next_actor: "on-call engineer reading the channel"
+  observer_surface: "GET /channels/oncall/history (the client's read path)"
+  witness_failure_domain:
+    writer_path: "POST /channels/oncall/messages (bot token)"
+    read_path: "history endpoint, served from a read replica"
+    shared_dependencies: ["chat API gateway"]
+  write_receipt: {id: "msg-5521", returned_at: "2026-08-18T09:00:02Z"}
+  intent_hash: "sha256:3f1c..."
+  canonical_hash: null
+  target_level: usable_by_actor    # visible | usable_by_actor
+  claim_level: accepted            # the rung reached so far
+  check:
+    outcome: absent
+    checked_by: "orchestrator"
+    at: "2026-08-18T09:00:30Z"
+    evidence: "history has no msg-5521 (newest is msg-5519)"
+  expires_at: "2026-08-18T09:05:00Z"
+  expiry_action: ask               # observe | draft | ask | abort
+```
+
+This is `written_pending_observer_visibility`. Replica lag is a normal cause, so the orchestrator re-reads the history every 30 seconds until `expires_at`, which is an observation retry and is free. It does not re-post: the first write may yet appear, and a second post would leave two.
+
+At 09:05 the history still has no `msg-5521`. The receipt keeps `outcome: absent` (nothing was found, which contradicts nothing) and its `expiry_action` fires: a human is asked, with a structured disagreement in the Step 6 format.
+
+```yaml
+verification_result: FAIL
+deliverable: "status update msg-5521"
+timestamp: "2026-08-18T09:05:01Z"
+failures:
+  - check: "visibility on the on-call channel"
+    expected: "msg-5521 in GET /channels/oncall/history by 09:05:00Z"
+    actual: "absent in 10 reads, 09:00:30Z to 09:05:00Z"
+    severity: error
+    note: "write accepted (201, msg-5521); never visible on the next actor's surface"
+passes:
+  - check: "write accepted"
+recommendation: >
+  Do not re-post. Ask the channel owner whether msg-5521 exists (moderation
+  queue, wrong channel id, replica outage), and re-send only with their
+  confirmation or an idempotency key the API honours.
+```
+
+### An Irreversible Effect with an Outside Witness
+
+An agent pays a supplier invoice through a payment provider's API. Money movement is on the outside-witness list, so a read back through the same provider is not enough: if the provider's own systems disagree with the bank, every provider surface can show the same wrong answer.
+
+```yaml
+completion_receipt:
+  intended_effect: "pay invoice INV-0042, 1,250.00 EUR, to supplier S-17"
+  effect: write
+  next_actor: "accounts payable, reconciling the bank statement"
+  observer_surface: "bank statement export (camt.053), next business-day file"
+  witness_failure_domain:
+    writer_path: "payment provider API (POST /payouts)"
+    read_path: "the bank's statement file, outside the provider"
+    shared_dependencies: []
+  write_receipt: {id: "po-7781", returned_at: "2026-08-18T10:12:40Z"}
+  intent_hash: "sha256:9ab0..."
+  canonical_hash: "sha256:9ab0..."
+  target_level: usable_by_actor
+  claim_level: usable_by_actor
+  check:
+    outcome: verified
+    checked_by: "reconciliation job"
+    at: "2026-08-19T06:30:00Z"
+    evidence: "statement line: 1,250.00 EUR debit, ref INV-0042, creditor S-17"
+  expires_at: "2026-08-20T06:30:00Z"
+  expiry_action: ask
+```
+
+Both hashes cover the canonical fields (amount, currency, creditor, reference), normalized the same way: `intent_hash` from the payout request, `canonical_hash` from the statement line. Equal hashes mean the bank booked what was sent. Hashing the payload the agent sent a second time, and calling that the destination hash, would prove only that the agent's own copy had not changed.

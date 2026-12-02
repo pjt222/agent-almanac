@@ -16,11 +16,11 @@ A library of executable skills, specialist agents, and pre-built teams for [Clau
 ## At a Glance
 
 <!-- AUTO:START:stats -->
-- **375 skills** across 67 domains — structured, executable procedures
+- **376 skills** across 67 domains — structured, executable procedures
 - **76 agents** — specialized Claude Code personas covering development, review, compliance, and more
 - **22 teams** — predefined multi-agent compositions for complex workflows
 - **36 guides** — human-readable documentation across workflow, infrastructure, reference, design, and investigation
-- **Interactive visualization** — force-graph explorer with 375 R-generated skill icons and 9 color themes
+- **Interactive visualization** — force-graph explorer with 376 R-generated skill icons and 9 color themes
 <!-- AUTO:END:stats -->
 
 ## How It Works
@@ -82,7 +82,7 @@ claude plugin install agent-almanac@local
 ```
 
 <!-- AUTO:START:plugin-discovery -->
-Auto-discovers all 375 skills and 76 agents. To use a team, read its definition in `teams/<name>.md` and spawn each listed member as a subagent via the [Agent tool](guides/creating-agents-and-teams.md) (`subagent_type`), coordinating them with SendMessage under the session's single implicit team. Windows / macOS variants in the [Installation guide](guides/installation.md#phase-1--plugin-install-claude-code-native).
+Auto-discovers all 376 skills and 76 agents. To use a team, read its definition in `teams/<name>.md` and spawn each listed member as a subagent via the [Agent tool](guides/creating-agents-and-teams.md) (`subagent_type`), coordinating them with SendMessage under the session's single implicit team. Windows / macOS variants in the [Installation guide](guides/installation.md#phase-1--plugin-install-claude-code-native).
 <!-- AUTO:END:plugin-discovery -->
 
 ### Path 3 — Global CLI (cross-framework)
@@ -209,7 +209,7 @@ Requires R 4.5.x or Docker; per-OS R paths in the [Installation guide](guides/in
 ```
 agent-almanac/
   .claude-plugin/  Plugin manifest for Claude Code plugin installation
-  skills/          375 executable procedures across 67 domains
+  skills/          376 executable procedures across 67 domains
   agents/          76 specialist personas
   teams/           22 multi-agent compositions with 8 coordination patterns
   guides/          36 human-readable reference docs
@@ -284,16 +284,16 @@ New here? Start with [Understanding the System](guides/understanding-the-system.
 <!-- AUTO:START:translations -->
 | Locale | Language | Skills | Agents | Teams | Guides | Total | Stubs | Unjudged |
 |---|---|---|---|---|---|---|---|---|
-| de | Deutsch | 340/375 | 3/76 | 1/22 | 2/36 | 346/509 (68%) | 43 | 1 |
-| zh-CN | 简体中文 | 346/375 | 3/76 | 1/22 | 2/36 | 352/509 (69.2%) | 34 | 4 |
-| ja | 日本語 | 347/375 | 3/76 | 1/22 | 2/36 | 353/509 (69.4%) | 34 | 3 |
-| es | Español | 334/375 | 3/76 | 1/22 | 2/36 | 340/509 (66.8%) | 48 | 2 |
-| caveman-lite | Caveman Lite | 346/375 | 0/76 | 0/22 | 0/36 | 346/509 (68%) | 6 | 0 |
-| caveman | Caveman | 346/375 | 0/76 | 0/22 | 0/36 | 346/509 (68%) | 6 | 0 |
-| caveman-ultra | Caveman Ultra | 346/375 | 0/76 | 0/22 | 0/36 | 346/509 (68%) | 6 | 0 |
-| wenyan-lite | 文言文輕 | 345/375 | 0/76 | 0/22 | 0/36 | 345/509 (67.8%) | 6 | 1 |
-| wenyan | 文言文 | 345/375 | 0/76 | 0/22 | 0/36 | 345/509 (67.8%) | 6 | 1 |
-| wenyan-ultra | 文言文極 | 345/375 | 0/76 | 0/22 | 0/36 | 345/509 (67.8%) | 6 | 1 |
+| de | Deutsch | 340/376 | 3/76 | 1/22 | 2/36 | 346/510 (67.8%) | 44 | 1 |
+| zh-CN | 简体中文 | 346/376 | 3/76 | 1/22 | 2/36 | 352/510 (69%) | 35 | 4 |
+| ja | 日本語 | 347/376 | 3/76 | 1/22 | 2/36 | 353/510 (69.2%) | 35 | 3 |
+| es | Español | 334/376 | 3/76 | 1/22 | 2/36 | 340/510 (66.7%) | 49 | 2 |
+| caveman-lite | Caveman Lite | 346/376 | 0/76 | 0/22 | 0/36 | 346/510 (67.8%) | 6 | 0 |
+| caveman | Caveman | 346/376 | 0/76 | 0/22 | 0/36 | 346/510 (67.8%) | 6 | 0 |
+| caveman-ultra | Caveman Ultra | 346/376 | 0/76 | 0/22 | 0/36 | 346/510 (67.8%) | 6 | 0 |
+| wenyan-lite | 文言文輕 | 345/376 | 0/76 | 0/22 | 0/36 | 345/510 (67.6%) | 6 | 1 |
+| wenyan | 文言文 | 345/376 | 0/76 | 0/22 | 0/36 | 345/510 (67.6%) | 6 | 1 |
+| wenyan-ultra | 文言文極 | 345/376 | 0/76 | 0/22 | 0/36 | 345/510 (67.6%) | 6 | 1 |
 <!-- AUTO:END:translations -->
 
 See [i18n/README.md](i18n/README.md) for the translation contributor guide.
@@ -305,7 +305,7 @@ Agent-almanac is packaged as a Claude Code plugin at `.claude-plugin/plugin.json
 <!-- AUTO:START:plugin-table -->
 | Component | Discovery | Count |
 |-----------|-----------|-------|
-| Skills | `skills/*/SKILL.md` | 375 |
+| Skills | `skills/*/SKILL.md` | 376 |
 | Agents | `agents/*.md` | 76 |
 | Teams | Bundled but not auto-discovered | 22 |
 <!-- AUTO:END:plugin-table -->
