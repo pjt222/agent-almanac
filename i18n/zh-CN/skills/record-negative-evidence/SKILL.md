@@ -15,7 +15,7 @@ license: MIT
 allowed-tools: Read Write Edit Bash Grep Glob
 metadata:
   author: Philipp Thoss
-  version: "1.1"
+  version: "1.2"
   domain: general
   complexity: intermediate
   language: multi
@@ -23,7 +23,6 @@ metadata:
   locale: zh-CN
   source_locale: en
   source_commit: 85fe89ddf
-  fence_basis_commit: 85fe89ddf
   translator: "(untranslated stub)"
   translation_date: "2026-12-01"
 ---
@@ -130,7 +129,7 @@ A record written by the agent that skipped is self-testimony: it may well be acc
 | `verified` | The check ran and found positive evidence for the claim |
 | `failed` | The check ran and found evidence that contradicts the claim |
 | `unresolvable` | The check ran but could not resolve what the record names (an id, a surface, a rule) |
-| `absent` | The check ran in the named place and found nothing |
+| `absent` | The check ran in the named place and found nothing of the claimed effect: no object, or only the state recorded before the write |
 | `not_checked` | No check against a source outside the actor's own account has run |
 
 ```yaml
