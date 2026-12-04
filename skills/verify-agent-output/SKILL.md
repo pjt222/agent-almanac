@@ -111,7 +111,7 @@ When the deliverable is a change in another system, there is no file to hash, an
 | `verified` | The check ran and found positive evidence for the claim |
 | `failed` | The check ran and found evidence that contradicts the claim |
 | `unresolvable` | The check ran but could not resolve what the record names (an id, a surface, a rule) |
-| `absent` | The check ran in the named place and found nothing |
+| `absent` | The check ran in the named place and found nothing of the claimed effect: no object, or only the state recorded before the write |
 | `not_checked` | No check against a source outside the actor's own account has run |
 
 ```yaml
