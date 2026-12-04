@@ -161,17 +161,21 @@ in the review rounds of #1122 and #1125:
   per request (each of the 589 responses is one request), as the price page words it, or per iteration.
 
 At that price list the prospectors' own tokens cost about $18 ($17.77), not the about $4 ($4.01) that pricing every
-request below the threshold gives; #1122 carries the arithmetic. Every cache write was a 5-minute write and every
-request used global routing at standard speed, so no other rates apply.
+request below the threshold gives; #1122 carries the arithmetic. Every cache write was a 5-minute write, and every
+request used global routing at standard speed and the standard service tier, so none of the price list's modifiers for
+1-hour cache writes, US-only inference, fast mode or batch processing applies.
 
 The token table's 65.8 % for the prospectors' share of output tokens is 65.7 %: their 2,866,303 of the run's 4,359,597
 output tokens are 65.747 %. The Opus and Advisor shares, 21.7 % and 12.6 %, hold.
 
 Two parsers, written separately in #1122's review rounds, each reproduce the token counts in the table under Results
-and give the 641 and the 578. The other figures come from one of them or from two smaller scripts of #1122's round 2:
-one counted the responses over 100,000 tokens by their first iteration, and one checked the two-iteration responses
-against the advisor calls. Separate counts in #1125's review rounds 1 and 2 reproduced every figure in this addendum;
-only round 2's gives the 65.7 %. The transcripts are local and are deleted under this machine's 60-day transcript
-retention, around mid-January 2027, so this addendum is the durable record of the split.
+and give the 641 and the 578. The other figures come from one of them, from arithmetic on their output totals (the
+4,359,597 and the three shares), or from two smaller scripts of #1122's round 2: one counted the responses over
+100,000 tokens by their first iteration, and one checked the two-iteration responses against the advisor calls.
+Separate counts in #1125's review rounds 1 and 2 reproduced every figure in this addendum; only round 2's gives the
+4,359,597 and the three shares, and a check in that round matched the 589 responses one-to-one to request ids. The
+original transcripts are deleted under this machine's 60-day transcript retention, around mid-January 2027, and are not
+published, so this addendum is the published record of the split.
 
-Above this addendum, only a pointer to it was added, inside the token table's Haiku row.
+Above this addendum, one cell changed: the token table's Haiku Output cell read 2.87 M (65.8 %) and now also gives the
+65.7 % and points here.
