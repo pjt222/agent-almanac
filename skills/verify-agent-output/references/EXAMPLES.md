@@ -2,6 +2,64 @@
 
 Companion to `verify-agent-output`. Every id, URL, and timestamp below is invented.
 
+## Expected Outcome Specification
+
+An example specification for Step 1:
+
+```yaml
+expected_outcome:
+  existence:
+    - path: "output/report.html"
+    - path: "output/data.csv"
+  shape:
+    - file: "output/data.csv"
+      columns: ["id", "name", "score", "grade"]
+      min_rows: 100
+  content:
+    - file: "output/data.csv"
+      column: "score"
+      range: [0, 100]
+    - file: "output/report.html"
+      contains: ["Summary", "Methodology", "Results"]
+  behavior:
+    - command: "Rscript -e 'testthat::test_dir(\"tests\")'"
+      exit_code: 0
+  consistency:
+    - check: "row_count"
+      source: "input/raw.csv"
+      target: "output/data.csv"
+      tolerance: 0
+```
+
+## Evidence Record
+
+The evidence types of Step 2, captured as one record:
+
+```yaml
+evidence:
+  timing:
+    started_at: "2026-03-12T10:00:00Z"
+    completed_at: "2026-03-12T10:04:32Z"
+    duration_seconds: 272
+  checksums:
+    - file: "output/data.csv"
+      sha256: "a1b2c3..."
+    - file: "output/report.html"
+      sha256: "d4e5f6..."
+  test_results:
+    total: 24
+    passed: 24
+    failed: 0
+    skipped: 0
+  diff_summary:
+    files_changed: 3
+    insertions: 47
+    deletions: 12
+  tool_versions:
+    r: "4.5.2"
+    testthat: "3.2.1"
+```
+
 ## Evidence Commands
 
 Practical commands for generating the evidence types of Step 2:
@@ -147,3 +205,25 @@ completion_receipt:
 ```
 
 Both hashes cover the canonical fields (amount, currency, creditor, reference), normalized the same way: `intent_hash` from the payout request, `canonical_hash` from the statement line. Equal hashes mean the bank booked what was sent. Hashing the payload the agent sent a second time, and calling that the destination hash, would prove only that the agent's own copy had not changed.
+
+## Fidelity Spot Check
+
+A shell version of Step 4's three checks, run against a summary report and its source data:
+
+```bash
+# Example: verify a summary report against source data
+
+# 1. Select random rows from source
+shuf -n 5 input/raw.csv > /tmp/sample.csv
+
+# 2. For each sampled row, verify it appears correctly in the output
+while IFS=, read -r id name score grade; do
+  grep -q "$id" output/report.html && echo "PASS: $id found in report" || echo "FAIL: $id missing from report"
+done < /tmp/sample.csv
+
+# 3. Check for fabricated IDs in the output
+# Extract IDs from output, verify each exists in source
+grep -oP 'id="[^"]*"' output/report.html | while read -r output_id; do
+  grep -q "$output_id" input/raw.csv && echo "PASS: $output_id has source" || echo "FAIL: $output_id fabricated"
+done
+```

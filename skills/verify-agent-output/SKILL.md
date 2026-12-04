@@ -60,32 +60,7 @@ Categories of checkable conditions:
 - **Behavior**: Test suite passes, command exits 0, API returns expected status code
 - **Consistency**: Output hash matches input hash, row count preserved after transform, totals reconcile
 
-Example specification:
-
-```yaml
-expected_outcome:
-  existence:
-    - path: "output/report.html"
-    - path: "output/data.csv"
-  shape:
-    - file: "output/data.csv"
-      columns: ["id", "name", "score", "grade"]
-      min_rows: 100
-  content:
-    - file: "output/data.csv"
-      column: "score"
-      range: [0, 100]
-    - file: "output/report.html"
-      contains: ["Summary", "Methodology", "Results"]
-  behavior:
-    - command: "Rscript -e 'testthat::test_dir(\"tests\")'"
-      exit_code: 0
-  consistency:
-    - check: "row_count"
-      source: "input/raw.csv"
-      target: "output/data.csv"
-      tolerance: 0
-```
+An example specification is in [references/EXAMPLES.md](references/EXAMPLES.md#expected-outcome-specification).
 
 **Expected:** A written specification with at least one checkable condition per deliverable. Every condition is machine-verifiable (can be checked by a script or command, not just by reading and judging).
 
@@ -95,32 +70,7 @@ expected_outcome:
 
 As the work proceeds, emit structured evidence as a side effect of doing the work. The evidence trail is not a separate verification step — it is produced by the execution itself.
 
-Evidence types to capture:
-
-```yaml
-evidence:
-  timing:
-    started_at: "2026-03-12T10:00:00Z"
-    completed_at: "2026-03-12T10:04:32Z"
-    duration_seconds: 272
-  checksums:
-    - file: "output/data.csv"
-      sha256: "a1b2c3..."
-    - file: "output/report.html"
-      sha256: "d4e5f6..."
-  test_results:
-    total: 24
-    passed: 24
-    failed: 0
-    skipped: 0
-  diff_summary:
-    files_changed: 3
-    insertions: 47
-    deletions: 12
-  tool_versions:
-    r: "4.5.2"
-    testthat: "3.2.1"
-```
+Evidence types to capture: timing, checksums, test results, a diff summary, and tool versions ([example record](references/EXAMPLES.md#evidence-record)).
 
 Practical commands for generating each kind of evidence are in [references/EXAMPLES.md](references/EXAMPLES.md#evidence-commands).
 
@@ -223,23 +173,7 @@ Procedure:
 2. For each sampled item, verify it is accurately represented in the compressed output
 3. Check for fabricated content — items in the output that have no source
 
-```bash
-# Example: verify a summary report against source data
-
-# 1. Select random rows from source
-shuf -n 5 input/raw.csv > /tmp/sample.csv
-
-# 2. For each sampled row, verify it appears correctly in the output
-while IFS=, read -r id name score grade; do
-  grep -q "$id" output/report.html && echo "PASS: $id found in report" || echo "FAIL: $id missing from report"
-done < /tmp/sample.csv
-
-# 3. Check for fabricated IDs in the output
-# Extract IDs from output, verify each exists in source
-grep -oP 'id="[^"]*"' output/report.html | while read -r output_id; do
-  grep -q "$output_id" input/raw.csv && echo "PASS: $output_id has source" || echo "FAIL: $output_id fabricated"
-done
-```
+A shell version of these three checks is in [references/EXAMPLES.md](references/EXAMPLES.md#fidelity-spot-check).
 
 For text summaries where exact matching is not possible, verify key claims:
 
