@@ -122,7 +122,7 @@ output_rows=$(wc -l < output/data.csv)
 
 ## Completion Receipts
 
-The two cases below go with Step 3.5.
+The cases below go with Step 3.5.
 
 ### A Write That Stays Absent
 
@@ -141,6 +141,7 @@ completion_receipt:
     read_path: "history endpoint, served from a read replica"
     shared_dependencies: ["chat API gateway"]
   write_receipt: {id: "msg-5521", returned_at: "2026-08-18T09:00:02Z"}
+  prior_hash: null                 # a new message: nothing there before the write
   intent_hash: "sha256:3f1c..."
   canonical_hash: null
   target_level: usable_by_actor    # visible | usable_by_actor
@@ -156,7 +157,7 @@ completion_receipt:
 
 This is `written_pending_observer_visibility`. Replica lag is a normal cause, so the orchestrator re-reads the history every 30 seconds until `expires_at`, which is an observation retry and is free. It does not re-post: the first write may yet appear, and a second post would leave two.
 
-At 09:05 the history still has no `msg-5521`. The receipt keeps `outcome: absent` (nothing was found, which contradicts nothing) and its `expiry_action` fires: a human is asked, with a structured disagreement in the Step 6 format.
+At 09:05 the history still has no `msg-5521`. The receipt keeps `outcome: absent` (nothing was found, which contradicts nothing, and with `prior_hash` null there is no earlier content that could still be showing) and its `expiry_action` fires: a human is asked, with a structured disagreement in the Step 6 format.
 
 ```yaml
 verification_result: FAIL
@@ -176,6 +177,41 @@ recommendation: >
   confirmation or an idempotency key the API honours.
 ```
 
+### An Update Behind a Lagging Replica
+
+An agent resolves support ticket T-2291 through a helpdesk API: it changes `status` from `open` to `resolved` and adds the agreed resolution note. The next actor is the customer, whose support portal reads the ticket from a read replica. Before the write, the agent read the ticket through the portal's read path and kept the hash of its canonical fields as `prior_hash`.
+
+```yaml
+completion_receipt:
+  intended_effect: "resolve ticket T-2291 with the agreed resolution note"
+  effect: write
+  next_actor: "customer viewing T-2291 in the support portal"
+  observer_surface: "GET /portal/tickets/T-2291 (the portal's read path)"
+  witness_failure_domain:
+    writer_path: "PATCH /tickets/T-2291 (agent API token)"
+    read_path: "portal API, served from a read replica"
+    shared_dependencies: ["helpdesk primary database"]
+  write_receipt: {id: "T-2291", returned_at: "2026-08-18T14:02:10Z"}
+  prior_hash: "sha256:7d40..."     # status open, no resolution note
+  intent_hash: "sha256:c2e9..."    # status resolved, the agreed note
+  canonical_hash: "sha256:7d40..."
+  target_level: usable_by_actor
+  claim_level: accepted
+  check:
+    outcome: absent
+    checked_by: "orchestrator"
+    at: "2026-08-18T14:02:40Z"
+    evidence: "portal shows status open and no note; canonical_hash equals prior_hash"
+  expires_at: "2026-08-18T14:12:00Z"
+  expiry_action: ask
+```
+
+The read found nothing of the claimed effect, only the state recorded before the write, so inside the window it is replica lag: `absent`, and pending. The orchestrator re-reads and does not re-send the update.
+
+`prior_hash` is what tells this read apart from two that are not pending. A read whose hash matches neither `prior_hash` nor `intent_hash` (status `closed`, or another ticket's note) is `failed` at once: lag cannot produce content that was never written. The same prior-state read after 14:12 is `failed` too, since lag no longer explains it, so the orchestrator stops and reports it (Step 6) instead of running the `expiry_action`. Without `prior_hash`, the first two would look alike: a `canonical_hash` that differs from `intent_hash`, from lag or from wrong content.
+
+At 14:03:30 the portal shows the ticket resolved with the agreed note: `canonical_hash` equals `intent_hash`, the check is `verified`, and `claim_level` reaches `usable_by_actor`.
+
 ### An Irreversible Effect with an Outside Witness
 
 An agent pays a supplier invoice through a payment provider's API. Money movement is on the outside-witness list, so a read back through the same provider is not enough: if the provider's own systems disagree with the bank, every provider surface can show the same wrong answer.
@@ -191,6 +227,7 @@ completion_receipt:
     read_path: "the bank's statement file, outside the provider"
     shared_dependencies: []
   write_receipt: {id: "po-7781", returned_at: "2026-08-18T10:12:40Z"}
+  prior_hash: null                 # a new payout: nothing there before the write
   intent_hash: "sha256:9ab0..."
   canonical_hash: "sha256:9ab0..."
   target_level: usable_by_actor
