@@ -243,6 +243,47 @@ completion_receipt:
 
 Both hashes cover the canonical fields (amount, currency, creditor, reference), normalized the same way: `intent_hash` from the payout request, `canonical_hash` from the statement line. Equal hashes mean the bank booked what was sent. Hashing the payload the agent sent a second time, and calling that the destination hash, would prove only that the agent's own copy had not changed.
 
+### An Irreversible Deletion with an Outside Witness
+
+An agent carries out erasure request ER-0193: it purges document d-3307, a scanned contract, from a document-management app. The app keeps each document's metadata in its own database and the file itself in an S3 bucket the company runs, and a purge has no recycle bin. Step 5 classes the effect irreversible, so the target is `usable_by_actor`, and an irreversible deletion is on Step 3.5's outside-witness list: every app surface (its API, its UI, its audit log) reads the app's own metadata, so a purge that only flagged the record and left the file behind would look complete on all of them.
+
+```yaml
+completion_receipt:
+  intended_effect: "purge document d-3307 for erasure request ER-0193"
+  effect: removal
+  next_actor: "privacy officer closing ER-0193 in the admin console"
+  observer_surface: "GET /admin/documents/d-3307 (the console's read path)"
+  witness_failure_domain:
+    writer_path: "POST /documents/d-3307/purge (agent service token)"
+    read_path: "admin API, read-only session"
+    shared_dependencies: ["app metadata database"]
+  write_receipt: {id: "purge-6610", returned_at: "2026-08-18T16:40:05Z"}
+  prior_hash: "sha256:51ae..."     # title, owner, file checksum before the purge
+  intent_hash: null                # a removal writes no fields
+  canonical_hash: null             # the read returned no fields
+  target_level: usable_by_actor
+  claim_level: usable_by_actor
+  check:
+    outcome: verified
+    checked_by: "orchestrator"
+    at: "2026-08-18T16:41:00Z"
+    evidence: "410 Gone for d-3307"
+  witness_surface: "HEAD on files/d-3307.pdf in the bucket, as an audit role the app does not use"
+  witness_check:
+    outcome: verified
+    checked_by: "orchestrator"
+    at: "2026-08-19T02:15:00Z"
+    evidence: "404 Not Found; the audit role holds s3:ListBucket on an unversioned bucket"
+  expires_at: "2026-08-19T06:00:00Z"
+  expiry_action: ask
+```
+
+The two reads answer different questions. `check` is the app's direct answer, and a 410 is positive evidence that the id is gone; but it shares the app's metadata database with the writer, so if a fault there faked the purge, every app surface would agree with it. `witness_check` reads the bucket itself, through the storage provider's API and with a role the app does not use. Had the app only flagged the record, the key would still answer 200, and no app surface could change that answer.
+
+The witness's evidence is a 404, and it counts as a direct answer for two reasons. S3 answers a HEAD on a missing key with 404 only to a caller that holds `s3:ListBucket` on the bucket, and with 403 to any other, so for the audit role, which holds it, a 404 cannot be a refused read. And versioning has never been enabled on the bucket, so the 404 cannot be a delete marker in front of an older version that still exists. A 404 from a read path without both properties would be `absent`, not `verified`.
+
+The app removes files in a nightly job. Until it ran, the witness still found the file the prior state records (same key, same checksum): only the state before the purge, so `absent` and pending, and `claim_level` stayed at `visible` although the check already read `verified` on the officer's own surface, because the target needs both. A file still there after `expires_at` would have made the witness `failed`.
+
 ## Fidelity Spot Check
 
 A shell version of Step 4's three checks, run against a summary report and its source data:
