@@ -175,7 +175,7 @@ and give the 641 and the 578. The other figures come from one of them, from arit
 Separate counts in #1125's review rounds 1 and 2 reproduced every figure in this addendum; only round 2's gives the
 4,359,597 and the three shares, and a check in that round matched the 589 responses one-to-one to request ids. The
 original transcripts are deleted under this machine's 60-day transcript retention, around mid-January 2027, and are not
-published, so this addendum is the published record of the split.
+published, so this addendum is this repository's record of the split.
 
 Above this addendum, one cell changed: the token table's Haiku Output cell read 2.87 M (65.8 %) and now also gives the
 65.7 % and points here.
