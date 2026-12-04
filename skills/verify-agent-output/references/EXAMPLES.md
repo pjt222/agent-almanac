@@ -214,18 +214,18 @@ At 14:03:30 the portal shows the ticket resolved with the agreed note: `canonica
 
 ### An Irreversible Effect with an Outside Witness
 
-An agent pays a supplier invoice through a payment provider's API. Money movement is on the outside-witness list, so a read back through the same provider is not enough: if the provider's own systems disagree with the bank, every provider surface can show the same wrong answer.
+An agent pays a supplier invoice through a payment provider's API. Money movement is on the outside-witness list, so a read back through the same provider is not enough: if the provider's own systems disagree with the bank, every provider surface can show the same wrong answer. The provider's own answer goes in `check`, and the bank's in `witness_check`.
 
 ```yaml
 completion_receipt:
   intended_effect: "pay invoice INV-0042, 1,250.00 EUR, to supplier S-17"
   effect: write
   next_actor: "accounts payable, reconciling the bank statement"
-  observer_surface: "bank statement export (camt.053), next business-day file"
+  observer_surface: "GET /payouts/po-7781 (provider API, read-only key)"
   witness_failure_domain:
     writer_path: "payment provider API (POST /payouts)"
-    read_path: "the bank's statement file, outside the provider"
-    shared_dependencies: []
+    read_path: "provider API, read-only key"
+    shared_dependencies: ["the provider's payout ledger"]
   write_receipt: {id: "po-7781", returned_at: "2026-08-18T10:12:40Z"}
   prior_hash: null                 # a new payout: nothing there before the write
   intent_hash: "sha256:9ab0..."
@@ -234,14 +234,20 @@ completion_receipt:
   claim_level: usable_by_actor
   check:
     outcome: verified
+    checked_by: "orchestrator"
+    at: "2026-08-18T10:13:05Z"
+    evidence: "po-7781 status paid; canonical fields match the intent"
+  witness_surface: "bank statement export (camt.053), next business-day file"
+  witness_check:
+    outcome: verified
     checked_by: "reconciliation job"
     at: "2026-08-19T06:30:00Z"
-    evidence: "statement line: 1,250.00 EUR debit, ref INV-0042, creditor S-17"
+    evidence: "statement line: 1,250.00 EUR debit, ref INV-0042, creditor S-17; its fields hash to intent_hash"
   expires_at: "2026-08-20T06:30:00Z"
   expiry_action: ask
 ```
 
-Both hashes cover the canonical fields (amount, currency, creditor, reference), normalized the same way: `intent_hash` from the payout request, `canonical_hash` from the statement line. Equal hashes mean the bank booked what was sent. Hashing the payload the agent sent a second time, and calling that the destination hash, would prove only that the agent's own copy had not changed.
+Both hashes cover the canonical fields (amount, currency, creditor, reference), normalized the same way: `intent_hash` from the payout request, `canonical_hash` from the provider's payout record, and the statement line's fields hash to the same value. Equal hashes mean the provider recorded, and the bank booked, what was sent. The provider's `verified` alone leaves `claim_level` at `visible`; the statement line, read outside the provider on the next actor's own surface, takes it to `usable_by_actor`. Hashing the payload the agent sent a second time, and calling that the destination hash, would prove only that the agent's own copy had not changed.
 
 ### An Irreversible Deletion with an Outside Witness
 
