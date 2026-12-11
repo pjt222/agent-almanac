@@ -208,7 +208,7 @@ completion_receipt:
 
 The read found nothing of the claimed effect, only the state recorded before the write, so inside the window it is replica lag: `absent`, and pending. The orchestrator re-reads and does not re-send the update.
 
-`prior_hash` is what tells this read apart from two that are not pending. A read whose hash matches neither `prior_hash` nor `intent_hash` (status `closed`, or another ticket's note) is `failed` at once: lag cannot produce content that was never written. The same prior-state read after 14:12 is `failed` too, since lag no longer explains it, so the orchestrator stops and reports it (Step 6) instead of running the `expiry_action`. Without `prior_hash`, the first two would look alike: a `canonical_hash` that differs from `intent_hash`, from lag or from wrong content.
+`prior_hash` is what tells this read apart from two that are not pending. A read whose hash matches neither `prior_hash` nor `intent_hash` (status `closed`, or another ticket's note) is `failed` at once: lag cannot produce content that was never written. At 14:12 a receipt still `absent` runs its `expiry_action` and asks a human; a prior-state read after that is `failed` too, since lag no longer explains it, and the orchestrator stops and reports it (Step 6). Without `prior_hash`, the first two would look alike: a `canonical_hash` that differs from `intent_hash`, from lag or from wrong content.
 
 At 14:03:30 the portal shows the ticket resolved with the agreed note: `canonical_hash` equals `intent_hash`, the check is `verified`, and `claim_level` reaches `usable_by_actor`.
 
