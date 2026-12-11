@@ -22,7 +22,8 @@ metadata:
   tags: general, verification, negative-evidence, disposition-record, audit-trail, inter-agent
   locale: es
   source_locale: en
-  source_commit: "cee6ca305"
+  source_commit: "fc5336ac890ee1c65f1e25fd4a13b961fb757a60"
+  fence_basis_commit: "fc5336ac890ee1c65f1e25fd4a13b961fb757a60"
   translator: "(untranslated stub)"
   translation_date: "2026-12-01"
 ---
