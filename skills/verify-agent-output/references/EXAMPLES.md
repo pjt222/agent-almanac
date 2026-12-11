@@ -279,14 +279,14 @@ completion_receipt:
     outcome: verified
     checked_by: "orchestrator"
     at: "2026-08-19T02:15:00Z"
-    evidence: "404 Not Found; at 16:39, before the purge, 200 with the file checksum prior_hash records"
+    evidence: "404 Not Found, no delete marker (bucket never versioned; role granted s3:ListBucket); at 16:39, before the purge, 200 with the checksum the console showed"
   expires_at: "2026-08-19T06:00:00Z"
   expiry_action: ask
 ```
 
 The two reads answer different questions. `check` is the app's direct answer, and a 410 is positive evidence that the id is gone; but it shares the app's metadata database with the writer, so if a fault there faked the purge, every app surface would agree with it. `witness_check` reads the bucket itself, through the storage provider's API and with a role the app does not use. Had the app only flagged the record, the key would still answer 200, and no app surface could change that answer.
 
-The witness's evidence is a 404, and it counts as a direct answer for two reasons. S3 answers a HEAD on a missing key with 404 only to a caller that holds `s3:ListBucket` on the bucket, and with 403 to any other, so for the audit role, whose policy grants it on this bucket, a 404 cannot be a refused read. And versioning has never been enabled on the bucket (`GetBucketVersioning` returns no `Status`), so the 404 cannot be a delete marker in front of an older version that still exists. A 404 from a read path without both properties would be `absent`, not `verified`. The 404 is also about this file, not a key that never held it: the same HEAD at 16:39, before the purge, answered 200 with the checksum `prior_hash` records.
+The witness's evidence is a 404, and it counts as a direct answer for two reasons. S3 answers a HEAD on a missing key with 404 only to a caller that holds `s3:ListBucket` on the bucket, and with 403 to any other, so for the audit role, whose policy grants it on this bucket, a 404 cannot be a refused read. And versioning has never been enabled on the bucket (`GetBucketVersioning` returns no `Status`), so the 404 cannot be a delete marker in front of an older version that still exists. A 404 from a read path without both properties would be `absent`, not `verified`. The 404 is also about this file, not a key that never held it: the same HEAD at 16:39, before the purge, answered 200 with the SHA-256 checksum the console showed before the purge, one of the fields `prior_hash` hashes (the HEAD sends `x-amz-checksum-mode: ENABLED`, without which S3 returns no checksum, and the app uploads each file with that checksum).
 
 The app removes files in a nightly job. Until it ran, the witness still found the file the prior state records (same key, same checksum): only the state before the purge, so `absent` and pending, and `claim_level` stayed at `visible` although the check already read `verified` on the officer's own surface, because the target needs both. A file still there at `expires_at` would have left the witness `absent`, and the receipt would have run its `expiry_action` and asked a human.
 
