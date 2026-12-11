@@ -97,7 +97,7 @@ test('every outcome written in either skill, in any fence or in prose, is one of
       }
     }
   }
-  assert.ok(seen >= 14, `expected at least 14 outcome values across the two skills, saw ${seen}; is the scan still reading them?`);
+  assert.ok(seen >= 23, `expected at least 23 outcome values across the two skills, saw ${seen}; is the scan still reading them?`);
 });
 
 // Every fence in a file, with its tag and its body dedented by the opener's own indent (a fence
@@ -148,5 +148,5 @@ test('every check object in either skill has exactly the four fields, and none i
       }
     }
   }
-  assert.ok(parsed >= 11, `expected at least 11 check objects in the two skills, saw ${parsed}; is the scan still reading them?`);
+  assert.ok(parsed >= 15, `expected at least 15 check objects in the two skills, saw ${parsed}; is the scan still reading them?`);
 });
