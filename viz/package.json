@@ -24,7 +24,7 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
-    "js-yaml": "^5.5.0",
+    "js-yaml": "^5.6.0",
     "sharp": "^0.35.6",
     "vite": "^8",
     "vitest": "^5.1.2"
