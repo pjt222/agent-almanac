@@ -16,7 +16,7 @@ license: MIT
 allowed-tools: Read Write Edit Bash Grep Glob
 metadata:
   author: Philipp Thoss
-  version: "1.3"
+  version: "2.0"
   domain: general
   complexity: intermediate
   language: multi
