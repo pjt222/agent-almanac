@@ -16,7 +16,7 @@ license: MIT
 allowed-tools: Read Write Edit Bash Grep Glob
 metadata:
   author: Philipp Thoss
-  version: "1.2"
+  version: "2.0"
   domain: general
   complexity: intermediate
   language: multi
@@ -60,32 +60,7 @@ Categories of checkable conditions:
 - **Behavior**: Test suite passes, command exits 0, API returns expected status code
 - **Consistency**: Output hash matches input hash, row count preserved after transform, totals reconcile
 
-Example specification:
-
-```yaml
-expected_outcome:
-  existence:
-    - path: "output/report.html"
-    - path: "output/data.csv"
-  shape:
-    - file: "output/data.csv"
-      columns: ["id", "name", "score", "grade"]
-      min_rows: 100
-  content:
-    - file: "output/data.csv"
-      column: "score"
-      range: [0, 100]
-    - file: "output/report.html"
-      contains: ["Summary", "Methodology", "Results"]
-  behavior:
-    - command: "Rscript -e 'testthat::test_dir(\"tests\")'"
-      exit_code: 0
-  consistency:
-    - check: "row_count"
-      source: "input/raw.csv"
-      target: "output/data.csv"
-      tolerance: 0
-```
+An example specification is in [references/EXAMPLES.md](references/EXAMPLES.md#expected-outcome-specification).
 
 **Expected:** A written specification with at least one checkable condition per deliverable. Every condition is machine-verifiable (can be checked by a script or command, not just by reading and judging).
 
@@ -95,32 +70,7 @@ expected_outcome:
 
 As the work proceeds, emit structured evidence as a side effect of doing the work. The evidence trail is not a separate verification step — it is produced by the execution itself.
 
-Evidence types to capture:
-
-```yaml
-evidence:
-  timing:
-    started_at: "2026-03-12T10:00:00Z"
-    completed_at: "2026-03-12T10:04:32Z"
-    duration_seconds: 272
-  checksums:
-    - file: "output/data.csv"
-      sha256: "a1b2c3..."
-    - file: "output/report.html"
-      sha256: "d4e5f6..."
-  test_results:
-    total: 24
-    passed: 24
-    failed: 0
-    skipped: 0
-  diff_summary:
-    files_changed: 3
-    insertions: 47
-    deletions: 12
-  tool_versions:
-    r: "4.5.2"
-    testthat: "3.2.1"
-```
+Evidence types to capture: timing, checksums, test results, a diff summary, and tool versions ([example record](references/EXAMPLES.md#evidence-record)).
 
 Practical commands for generating each kind of evidence are in [references/EXAMPLES.md](references/EXAMPLES.md#evidence-commands).
 
@@ -143,15 +93,16 @@ Commands for each category are in [references/EXAMPLES.md](references/EXAMPLES.m
 When the deliverable is a change in another system, there is no file to hash, and a successful tool response proves only that the request was accepted. Treat every external action as two phases: the write, and an independent read of the resulting state through the surface the next actor will use.
 
 1. Before the write, choose the rung the effect needs (`target_level`: `visible` or `usable_by_actor`, never `accepted`, by its trust boundary in Step 5), and name the next actor, the surface that rung is read through, and the failure domain the read must be independent from (writer path, read path, shared dependencies).
-2. Write, and keep the write receipt and an `intent_hash`: a hash of the canonical fields you meant to write, normalized to the destination's schema.
-3. Read the destination back through that surface and hash the same fields as they now stand, normalized the same way (`canonical_hash`). Equal hashes mean the destination holds what was intended.
-4. Record the highest rung the evidence has reached as `claim_level`, and what the latest read found as the `check`.
+2. Set `effect`: `write` for a create or an update, `removal` for a delete or a revocation. Then read the destination through that surface and keep `prior_hash`: its canonical fields before the write (for a removal, those of the object about to go), hashed as in sub-step 3, or `null` if no object exists yet.
+3. Write, and keep the write receipt and an `intent_hash`: a hash of the canonical fields you meant to write, normalized to the destination's schema. A removal writes no fields, so its `intent_hash` is `null`.
+4. Read the destination back through that surface and hash the same fields as they now stand, normalized the same way (`canonical_hash`). Equal to `intent_hash`, the destination holds what was intended; equal to `prior_hash`, it still shows the state before the write. For a removal, read the id itself: the evidence is the destination's direct answer that the id is gone (Check outcomes), not a hash, and `canonical_hash` covers whatever the read still returns, or is `null`.
+5. Record the highest rung the evidence has reached as `claim_level`, and what the latest read found as the `check`.
 
 | Rung | Means | Reached only by |
 |---|---|---|
-| `accepted` | The transport returned success | The write receipt |
-| `visible` | The object and its canonical fields exist at the destination | An independent read through a named observer surface |
-| `usable_by_actor` | The next actor's own surface shows it | A read through that actor's surface |
+| `accepted` | The transport returned success, for a removal too | The write receipt |
+| `visible` | The object and its canonical fields exist at the destination; for a removal, the destination answers directly that the id is gone | An independent read through a named observer surface |
+| `usable_by_actor` | The next actor's own surface shows it; for a removal, that surface answers that the id is gone | A read through that actor's surface |
 
 <!-- outcome-vocabulary:begin - byte-identical in verify-agent-output and record-negative-evidence, pinned by scripts/test/outcome-vocabulary.test.js -->
 **Check outcomes.** What a record claims and what checking that claim found are separate fields. The check is recorded with one of five outcomes, the same in `verify-agent-output` and `record-negative-evidence`:
@@ -161,7 +112,7 @@ When the deliverable is a change in another system, there is no file to hash, an
 | `verified` | The check ran and found positive evidence for the claim |
 | `failed` | The check ran and found evidence that contradicts the claim |
 | `unresolvable` | The check ran but could not resolve what the record names (an id, a surface, a rule) |
-| `absent` | The check ran in the named place and found nothing |
+| `absent` | The check ran in the named place and found nothing of the claimed effect |
 | `not_checked` | No check against a source outside the actor's own account has run |
 
 ```yaml
@@ -177,9 +128,9 @@ What counts is where the evidence comes from, not who reads it: `verified`, `fai
 These five values, kept apart from what a record claims, follow a list proposed in a comment on agent-almanac issue #649.
 <!-- outcome-vocabulary:end -->
 
-`claim_level` rises to a rung only on a `verified` read of that rung, and the receipt is done when it equals `target_level`. Until then the receipt is in the state `written_pending_observer_visibility`: the check reads `not_checked` or `absent` (or `verified` through a path that is not independent, per the On failure below), and the receipt carries a deadline (`expires_at`) and an `expiry_action`: `observe` again, `draft` a correction, `ask` a human, or `abort`, never a blind re-write.
+`claim_level` rises to a rung only on a `verified` read of that rung, and the receipt is done when it equals `target_level`. Until then the receipt is in the state `written_pending_observer_visibility`: a check reads `not_checked` or `absent` (or `verified` through a path that is not independent, per the On failure below), and the receipt carries a deadline (`expires_at`) and an `expiry_action`: `observe` again, `draft` a correction, `ask` a human, or `abort`, never a blind re-write.
 
-On a receipt, each outcome has one handling. `absent` inside the window is pending: a 404 on the written id, or a lagging replica that still shows the prior state, is `absent`, not `failed`, unless the receipt's `effect` is `removal` (the rule above). `failed` is a state lag cannot explain (wrong content, wrong destination, the prior state after `expires_at`): stop and report it (Step 6). `unresolvable` means the read could not be made at all (a malformed id, a surface that errors or refuses access): report it as the meta-failure of Step 6, not as pending. A receipt still `absent` or `not_checked` at `expires_at` runs its `expiry_action`, and the report says which of the two it was.
+On a receipt, each outcome has one handling, in `check` and `witness_check` alike. `absent` inside the window is pending: a read that finds no object (a 404 on a created id), or only the state recorded before the write (`canonical_hash` equal to `prior_hash`, as on a lagging replica), is `absent`, not `failed`; on a removal only the direct answer above is `verified`, so a 404 from any other read path, or the object still found unchanged, is `absent`. `failed` is a state lag cannot explain: a write's read matching neither `prior_hash` nor the intent (wrong content, wrong destination), a removal's object found changed but not revoked, or a non-null `prior_hash`'s state still showing after `expires_at`: stop and report it (Step 6). `unresolvable` means the read could not be made at all (a malformed id, a surface that errors or refuses access): report it as the meta-failure of Step 6, not as pending. A receipt still `absent` or `not_checked` at `expires_at` runs its `expiry_action`, and the report says which of the two it was.
 
 ```yaml
 completion_receipt:
@@ -192,6 +143,7 @@ completion_receipt:
     read_path: "public CDN read"
     shared_dependencies: ["API gateway"]
   write_receipt: {id: "c-123", returned_at: "2026-08-18T12:19:41Z"}
+  prior_hash: null                 # the fields before the write; null: no object yet
   intent_hash: "sha256:..."
   canonical_hash: "sha256:..."
   target_level: visible            # visible | usable_by_actor
@@ -205,11 +157,11 @@ completion_receipt:
   expiry_action: ask               # observe | draft | ask | abort
 ```
 
-**Witness independence.** A read is independent only of the failure domain you named. Use a witness outside the platform when a fault shared across its own surfaces could fake completion of a money movement, an irreversible deletion, an identity or access change, or a public commitment. The test: if the platform lied consistently across its own surfaces, could you still retry or undo safely?
+**Witness independence.** A read is independent only of the failure domain you named. Use a witness outside the platform when a fault shared across its own surfaces could fake completion of a money movement, an irreversible deletion, an identity or access change, or a public commitment. The test: if the platform lied consistently across its own surfaces, could you still retry or undo safely? Record that witness as `witness_surface` and `witness_check` (`check`'s four fields), beside the platform's own answer in `check`: for an irreversible deletion, `check` holds the destination's direct answer that the id is gone, and `witness_check` an outside read showing it gone by the same standard. `claim_level` reaches `target_level` only when both are `verified`; each read keeps its own outcome.
 
 **Retry discipline.** Retry the observation freely inside the window. Retry the write only with fresh authorization or an idempotency proof. When `expires_at` passes, run the `expiry_action` instead of re-sending. Worked examples: [references/EXAMPLES.md](references/EXAMPLES.md).
 
-**Expected:** Every external side effect has a receipt naming its next actor, observer surface, and failure domain, with `target_level`, `claim_level`, and `check` recorded separately.
+**Expected:** Every external side effect has a receipt naming its `effect`, next actor, observer surface, and failure domain, with `prior_hash`, `target_level`, `claim_level`, and `check` (and `witness_check` where required) recorded separately.
 
 **On failure:** If no independent read path exists, a read through the writer's own path still records what it found as the `check`, but `claim_level` stays `accepted`, because a rung needs an independent read. Never report the effect as done, and name the missing surface in the structured disagreement (Step 6).
 
@@ -223,23 +175,7 @@ Procedure:
 2. For each sampled item, verify it is accurately represented in the compressed output
 3. Check for fabricated content — items in the output that have no source
 
-```bash
-# Example: verify a summary report against source data
-
-# 1. Select random rows from source
-shuf -n 5 input/raw.csv > /tmp/sample.csv
-
-# 2. For each sampled row, verify it appears correctly in the output
-while IFS=, read -r id name score grade; do
-  grep -q "$id" output/report.html && echo "PASS: $id found in report" || echo "FAIL: $id missing from report"
-done < /tmp/sample.csv
-
-# 3. Check for fabricated IDs in the output
-# Extract IDs from output, verify each exists in source
-grep -oP 'id="[^"]*"' output/report.html | while read -r output_id; do
-  grep -q "$output_id" input/raw.csv && echo "PASS: $output_id has source" || echo "FAIL: $output_id fabricated"
-done
-```
+A shell version of these three checks is in [references/EXAMPLES.md](references/EXAMPLES.md#fidelity-spot-check).
 
 For text summaries where exact matching is not possible, verify key claims:
 
@@ -272,7 +208,7 @@ Apply verification proportionally:
 
 - **Cross-agent handoffs**: Full validation against expected outcome specification (Step 3)
 - **External-facing outputs**: Full validation plus fidelity checks if summarized (Steps 3-4)
-- **External side effects** (Step 3.5): if reversible, target at least `visible` and read back the id and one critical field; if irreversible, target `usable_by_actor` and read back the destination, content hash, actor-visible state, and timestamp, through an outside witness
+- **External side effects** (Step 3.5): if reversible, target at least `visible` and read back the id and one critical field; if irreversible, target `usable_by_actor` and read back the destination, content hash, actor-visible state, and timestamp, in `check` and an outside `witness_check`
 - **Internal intermediates**: Record checksums only (Step 2) — verify on demand if downstream fails
 - **Idempotent operations**: Verify on first execution, trust on repeat
 

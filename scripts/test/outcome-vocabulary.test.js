@@ -14,7 +14,8 @@
 //      five, read to the end of its value (a YAML value ends at a comma, a closing brace or a
 //      comment, so text after one of those is not read); and every `check` object in those files has exactly
 //      the four fields, with as many parsed check objects as `check` keys in the text, so a
-//      check moved into a fence the test cannot parse is reported rather than skipped.
+//      check moved into a fence the test cannot parse is reported rather than skipped. A receipt's
+//      `witness_check` (#1156) is a check object too, and is held to the same four fields.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -26,6 +27,7 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SKILLS = ['verify-agent-output', 'record-negative-evidence'];
 const OUTCOMES = ['verified', 'failed', 'unresolvable', 'absent', 'not_checked'];
 const CHECK_FIELDS = ['outcome', 'checked_by', 'at', 'evidence'];
+const CHECK_KEYS = ['check', 'witness_check']; // a receipt's witness_check has check's four fields (#1156)
 const BEGIN = '<!-- outcome-vocabulary:begin';
 const END = '<!-- outcome-vocabulary:end -->';
 
@@ -95,7 +97,7 @@ test('every outcome written in either skill, in any fence or in prose, is one of
       }
     }
   }
-  assert.ok(seen >= 14, `expected at least 14 outcome values across the two skills, saw ${seen}; is the scan still reading them?`);
+  assert.ok(seen >= 23, `expected at least 23 outcome values across the two skills, saw ${seen}; is the scan still reading them?`);
 });
 
 // Every fence in a file, with its tag and its body dedented by the opener's own indent (a fence
@@ -107,14 +109,14 @@ function fencesOf(text) {
   }));
 }
 
-// The keys of every check object in one fence, by language; null for a language with none.
+// The keys of every check object (`check` or `witness_check`) in one fence, by language; null for a language with none.
 function checkObjectsIn({ tag, body }) {
   const found = [];
   const visit = (node) => {
     if (Array.isArray(node)) return node.forEach(visit);
     if (node === null || typeof node !== 'object') return;
     for (const [key, value] of Object.entries(node)) {
-      if (key === 'check' && value !== null && typeof value === 'object') found.push(Object.keys(value));
+      if (CHECK_KEYS.includes(key) && value !== null && typeof value === 'object') found.push(Object.keys(value));
       visit(value);
     }
   };
@@ -123,15 +125,15 @@ function checkObjectsIn({ tag, body }) {
   else if (tag === 'jsonl') body.split('\n').filter((line) => line.trim()).forEach((line) => visit(JSON.parse(line)));
   else if (tag === 'python') {
     // A dict literal: the keys on the lines between `"check": {` and its closing brace line.
-    for (const match of body.matchAll(/["']check["'][ \t]*:[ \t]*\{[ \t]*\n([\s\S]*?)^[ \t]*\},?[ \t]*$/gm)) {
+    for (const match of body.matchAll(/["'](?:witness_)?check["'][ \t]*:[ \t]*\{[ \t]*\n([\s\S]*?)^[ \t]*\},?[ \t]*$/gm)) {
       found.push([...match[1].matchAll(/^[ \t]*["'](\w+)["'][ \t]*:/gm)].map((key) => key[1]));
     }
   }
   return found;
 }
 
-// `check` keys as text: a YAML block key, a YAML flow or JSON key followed by `{`.
-const CHECK_KEY_PATTERNS = [/^[ \t]*check:[ \t]*$/gm, /(?<![A-Za-z_"'`])check:[ \t]*\{/g, /["']check["'][ \t]*:[ \t]*\{/g];
+// `check` and `witness_check` keys as text: a YAML block key, a YAML flow or JSON key followed by `{`.
+const CHECK_KEY_PATTERNS = [/^[ \t]*(?:witness_)?check:[ \t]*$/gm, /(?<![A-Za-z_"'`])(?:witness_)?check:[ \t]*\{/g, /["'](?:witness_)?check["'][ \t]*:[ \t]*\{/g];
 
 test('every check object in either skill has exactly the four fields, and none is out of reach', () => {
   let parsed = 0;
@@ -146,5 +148,5 @@ test('every check object in either skill has exactly the four fields, and none i
       }
     }
   }
-  assert.ok(parsed >= 11, `expected at least 11 check objects in the two skills, saw ${parsed}; is the scan still reading them?`);
+  assert.ok(parsed >= 15, `expected at least 15 check objects in the two skills, saw ${parsed}; is the scan still reading them?`);
 });
