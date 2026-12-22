@@ -311,3 +311,37 @@ grep -oP 'id="[^"]*"' output/report.html | while read -r output_id; do
   grep -q "$output_id" input/raw.csv && echo "PASS: $output_id has source" || echo "FAIL: $output_id fabricated"
 done
 ```
+
+## Disagreement Report
+
+Step 6's format, filled in for a data file that failed three of six checks:
+
+```yaml
+verification_result: FAIL
+deliverable: "output/data.csv"
+timestamp: "2026-03-12T10:04:32Z"
+failures:
+  - check: "row_count"
+    expected: 500
+    actual: 487
+    severity: warning
+    note: "13 rows dropped — investigate filter logic"
+  - check: "score_range"
+    expected: "[0, 100]"
+    actual: "[-3, 100]"
+    severity: error
+    note: "3 negative scores found — data validation missing"
+  - check: "column_presence"
+    expected: "grade"
+    actual: null
+    severity: error
+    note: "grade column missing from output"
+passes:
+  - check: "file_exists"
+  - check: "checksum_stable"
+  - check: "test_suite"
+recommendation: >
+  Re-run with input validation enabled. The score_range and column_presence
+  failures suggest the transform step is not handling edge cases. Do not
+  patch the output — fix the transform and re-execute from source.
+```
