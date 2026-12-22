@@ -16,7 +16,7 @@ license: MIT
 allowed-tools: Read Write Edit Bash Grep Glob
 metadata:
   author: Philipp Thoss
-  version: "2.0"
+  version: "2.1"
   domain: general
   complexity: intermediate
   language: multi
@@ -220,37 +220,7 @@ Apply verification proportionally:
 
 When verification fails, produce a structured disagreement rather than silently accepting or silently rejecting the output. A structured disagreement makes the failure actionable — it tells the producing agent (or the human) exactly what was expected, what was received, and where the gap is.
 
-Disagreement format:
-
-```yaml
-verification_result: FAIL
-deliverable: "output/data.csv"
-timestamp: "2026-03-12T10:04:32Z"
-failures:
-  - check: "row_count"
-    expected: 500
-    actual: 487
-    severity: warning
-    note: "13 rows dropped — investigate filter logic"
-  - check: "score_range"
-    expected: "[0, 100]"
-    actual: "[-3, 100]"
-    severity: error
-    note: "3 negative scores found — data validation missing"
-  - check: "column_presence"
-    expected: "grade"
-    actual: null
-    severity: error
-    note: "grade column missing from output"
-passes:
-  - check: "file_exists"
-  - check: "checksum_stable"
-  - check: "test_suite"
-recommendation: >
-  Re-run with input validation enabled. The score_range and column_presence
-  failures suggest the transform step is not handling edge cases. Do not
-  patch the output — fix the transform and re-execute from source.
-```
+Open the report with `verification_result: FAIL`, the `deliverable` and a `timestamp`. Under `failures`, record each failed `check` with its `expected` and `actual` values, a `severity` and a `note`; list the checks that passed under `passes`, and end with a `recommendation` ([example report](references/EXAMPLES.md#disagreement-report)).
 
 Key principles for disagreement reporting:
 
