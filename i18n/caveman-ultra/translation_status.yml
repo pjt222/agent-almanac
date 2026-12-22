@@ -1,11 +1,11 @@
 locale: caveman-ultra
-last_updated: '2026-12-01'
+last_updated: '2026-12-22'
 coverage:
   skills:
     translated: 346
     total: 376
     pct: 92
-    stale: 310
+    stale: 309
     stubs: 6
     unjudged: 0
   agents:
@@ -33,6 +33,6 @@ coverage:
     translated: 346
     total: 510
     pct: 67.8
-    stale: 310
+    stale: 309
     stubs: 6
     unjudged: 0
