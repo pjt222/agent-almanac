@@ -1,11 +1,11 @@
 locale: wenyan-ultra
-last_updated: '2026-12-01'
+last_updated: '2026-12-22'
 coverage:
   skills:
     translated: 345
     total: 376
     pct: 91.8
-    stale: 307
+    stale: 306
     stubs: 6
     unjudged: 1
   agents:
@@ -33,6 +33,6 @@ coverage:
     translated: 345
     total: 510
     pct: 67.6
-    stale: 307
+    stale: 306
     stubs: 6
     unjudged: 1
